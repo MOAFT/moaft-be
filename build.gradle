@@ -48,3 +48,16 @@ tasks.named('test') {
 		excludeTags 'external'
 	}
 }
+
+tasks.register('aiAnalysisTest', Test) {
+	group = 'verification'
+	description = 'Runs the AI analysis integration tests against Gemini.'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'external'
+	}
+	filter {
+		includeTestsMatching 'com.moaft.domain.ai.service.AiAnalysisServiceTest'
+	}
+}

@@ -49,7 +49,8 @@ public class AiAnalysisDto {
 
     public record ProductionResult(
             String title,
-            String description,
+            List<String> hashTags, // 검색용 해시태그 정확히 5개
+            String specificCategory, // 세부 카테고리 (예시: 기존 카테고리가 그냥 이미지였다면 -> 브랜드 이미지)
             List<ProductionStep> steps
     ) {
     }
@@ -75,7 +76,8 @@ public class AiAnalysisDto {
 
     public record VariationResult(
             String title,
-            String description,
+            List<String> hashTags, // 검색용 해시태그 정확히 5개
+            String specificCategory, // 세부 카테고리 (예시: 기존 카테고리가 그냥 이미지였다면 -> 브랜드 이미지)
             List<VariationStep> variations
     ) {
     }
