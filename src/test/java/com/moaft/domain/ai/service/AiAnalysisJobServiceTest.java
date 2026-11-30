@@ -32,6 +32,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -172,6 +173,72 @@ class AiAnalysisJobServiceTest {
     }
 
     @Test
+    void retriesFailedJobWithOriginalInputAndRejectsStaleAttempts() {
+        Long recordId = insertRecord("PRODUCTION", null);
+        jdbc.update("""
+                INSERT INTO record_material (record_id, material_type, material_role, text_content)
+                VALUES (?, 'TEXT', 'AI_INPUT', '처음 자료')
+                """, recordId);
+        var original = new AiAnalysisDto.Request(AiAnalysisDto.RecordType.PRODUCTION, null, null, null,
+                List.of(new AiAnalysisDto.Material(AiAnalysisDto.MaterialType.TEXT, "처음 자료")), null, null);
+        var result = new AiAnalysisDto.ProductionResult("결과", List.of("책"), "포스터", List.of());
+        when(analysis.analyzeProduction(original)).thenThrow(new BusinessException(ErrorCode.AI_ANALYSIS_FAILED))
+                .thenReturn(result);
+
+        var submitted = submissions.submit(recordId, user.getId());
+        Long id = submitted.analysisId();
+        Runnable oldTask = dispatchedTask();
+        oldTask.run();
+        assertThat(jobs.getStatus(id, user.getId()).status()).isEqualTo(AnalysisJobStatus.FAILED);
+        jdbc.update("UPDATE record_material SET text_content = '바뀐 자료' WHERE record_id = ?", recordId);
+
+        assertThatThrownBy(() -> submissions.retry(id, -1L))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.RECORD_ACCESS_DENIED));
+        var retried = submissions.retry(id, user.getId());
+        assertThat(retried.analysisId()).isEqualTo(id);
+        assertThat(retried.requestedAt()).isEqualTo(submitted.requestedAt());
+        assertThat(retried.attemptCount()).isEqualTo(2);
+        assertThat(retried.status()).isEqualTo(AnalysisJobStatus.PENDING);
+        assertThat(retried.errorMessage()).isNull();
+        assertThat(retried.completedAt()).isNull();
+        assertThatThrownBy(() -> submissions.retry(id, user.getId()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_ANALYSIS_RETRY_UNAVAILABLE));
+
+        oldTask.run();
+        assertThat(jobs.getStatus(id, user.getId()).status()).isEqualTo(AnalysisJobStatus.PENDING);
+        dispatchedTask(2).run();
+
+        assertThat(jobs.getStatus(id, user.getId()).attemptCount()).isEqualTo(2);
+        assertThat(jobs.getResult(id, user.getId()).path("title").asString()).isEqualTo("결과");
+        verify(analysis, times(2)).analyzeProduction(original);
+    }
+
+    @Test
+    void rebuildsInputForFailedJobsCreatedBeforeSnapshotsWereStored() {
+        Long recordId = insertRecord("PRODUCTION", null);
+        jdbc.update("""
+                INSERT INTO ai_analysis_job (user_id, record_id, analysis_type, status, requested_at, completed_at)
+                VALUES (?, ?, 'PRODUCTION', 'FAILED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """, user.getId(), recordId);
+        Long id = jdbc.queryForObject("SELECT id FROM ai_analysis_job WHERE record_id = ?", Long.class, recordId);
+        jdbc.update("""
+                INSERT INTO record_material (record_id, material_type, material_role, text_content)
+                VALUES (?, 'TEXT', 'AI_INPUT', '저장된 자료')
+                """, recordId);
+        var request = new AiAnalysisDto.Request(AiAnalysisDto.RecordType.PRODUCTION, null, null, null,
+                List.of(new AiAnalysisDto.Material(AiAnalysisDto.MaterialType.TEXT, "저장된 자료")), null, null);
+        when(analysis.analyzeProduction(request)).thenReturn(
+                new AiAnalysisDto.ProductionResult("복구 결과", List.of("책"), "포스터", List.of()));
+
+        assertThat(submissions.retry(id, user.getId()).attemptCount()).isEqualTo(2);
+        dispatchedTask().run();
+
+        assertThat(jobs.getResult(id, user.getId()).path("title").asString()).isEqualTo("복구 결과");
+    }
+
+    @Test
     void doesNotDispatchWhenSubmissionRollsBack() {
         Long id = new TransactionTemplate(transactionManager).execute(transaction -> {
             Long submittedId = jobs.createJob(user, null, request).analysisId();
@@ -186,9 +253,13 @@ class AiAnalysisJobServiceTest {
     }
 
     private Runnable dispatchedTask() {
+        return dispatchedTask(1);
+    }
+
+    private Runnable dispatchedTask(int count) {
         ArgumentCaptor<Runnable> captor = ArgumentCaptor.forClass(Runnable.class);
-        verify(executor).execute(captor.capture());
-        return captor.getValue();
+        verify(executor, times(count)).execute(captor.capture());
+        return captor.getAllValues().getLast();
     }
 
     private Long insertRecord(String recordType, String title) {

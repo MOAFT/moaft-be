@@ -44,7 +44,7 @@ class AiAnalysisControllerTest {
     @Test
     void acceptsWithoutRequestBodyAndReturnsTheStatusUrl() throws Exception {
         when(submissions.submit(101L, 7L)).thenReturn(
-                new AiAnalysisJobService.JobStatus(501L, 101L, AnalysisJobStatus.PENDING, REQUESTED_AT, null, null));
+                new AiAnalysisJobService.JobStatus(501L, 101L, AnalysisJobStatus.PENDING, 1, REQUESTED_AT, null, null));
 
         mockMvc.perform(post(SUBMIT).principal(() -> "7"))
                 .andExpect(status().isAccepted())
@@ -59,12 +59,36 @@ class AiAnalysisControllerTest {
     @Test
     void usesSucceededAsTheHttpStatusNameForDoneJobs() throws Exception {
         when(jobs.getStatus(501L, 7L)).thenReturn(new AiAnalysisJobService.JobStatus(
-                501L, 101L, AnalysisJobStatus.DONE, REQUESTED_AT, REQUESTED_AT.plusSeconds(10), null));
+                501L, 101L, AnalysisJobStatus.DONE, 2, REQUESTED_AT, REQUESTED_AT.plusSeconds(10), null));
 
         mockMvc.perform(get(JOB).principal(() -> "7"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.attempt_count").value(2))
                 .andExpect(jsonPath("$.completed_at").isString());
+    }
+
+    @Test
+    void acceptsRetryWithTheSameAnalysisId() throws Exception {
+        when(submissions.retry(501L, 7L)).thenReturn(
+                new AiAnalysisJobService.JobStatus(501L, 101L, AnalysisJobStatus.PENDING, 2, REQUESTED_AT, null, null));
+
+        mockMvc.perform(post(JOB + "/retry").principal(() -> "7"))
+                .andExpect(status().isAccepted())
+                .andExpect(header().string("Location", JOB))
+                .andExpect(jsonPath("$.analysis_id").value(501))
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.attempt_count").value(2));
+    }
+
+    @Test
+    void returnsConflictWhenTheJobCannotBeRetried() throws Exception {
+        when(submissions.retry(501L, 7L))
+                .thenThrow(new BusinessException(ErrorCode.AI_ANALYSIS_RETRY_UNAVAILABLE));
+
+        mockMvc.perform(post(JOB + "/retry").principal(() -> "7"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("AI005"));
     }
 
     @Test
@@ -87,6 +111,8 @@ class AiAnalysisControllerTest {
         mockMvc.perform(get(JOB).principal(() -> "not-an-id"))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get(JOB + "/candidates"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post(JOB + "/retry"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(submissions, jobs);
     }

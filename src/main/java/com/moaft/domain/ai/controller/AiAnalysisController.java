@@ -32,10 +32,18 @@ public class AiAnalysisController {
 
     @PostMapping("/api/v1/records/{record_id}/ai-analyses")
     public ResponseEntity<JobAccepted> submit(@PathVariable("record_id") Long recordId, Principal principal) {
-        var job = submissions.submit(recordId, userId(principal));
+        return accepted(submissions.submit(recordId, userId(principal)));
+    }
+
+    @PostMapping(JOBS_PATH + "/{analysis_id}/retry")
+    public ResponseEntity<JobAccepted> retry(@PathVariable("analysis_id") Long analysisId, Principal principal) {
+        return accepted(submissions.retry(analysisId, userId(principal)));
+    }
+
+    private static ResponseEntity<JobAccepted> accepted(AiAnalysisJobService.JobStatus job) {
         return ResponseEntity.accepted()
                 .location(URI.create(JOBS_PATH + "/" + job.analysisId()))
-                .body(new JobAccepted(job.analysisId(), job.recordId(), job.status().name(), 1,
+                .body(new JobAccepted(job.analysisId(), job.recordId(), job.status().name(), job.attemptCount(),
                         asOffsetDateTime(job.requestedAt())));
     }
 
@@ -46,7 +54,7 @@ public class AiAnalysisController {
             case DONE -> "SUCCEEDED";
             default -> job.status().name();
         };
-        return new JobState(job.analysisId(), job.recordId(), status, 1, asOffsetDateTime(job.requestedAt()),
+        return new JobState(job.analysisId(), job.recordId(), status, job.attemptCount(), asOffsetDateTime(job.requestedAt()),
                 asOffsetDateTime(job.completedAt()), job.errorMessage());
     }
 

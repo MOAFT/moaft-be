@@ -15,6 +15,9 @@ public interface AiAnalysisJobRepository extends JpaRepository<AiAnalysisJob, Lo
 
     boolean existsByRecord_IdAndStatusIn(Long recordId, Collection<AnalysisJobStatus> statuses);
 
+    @Query("select job.record.id from AiAnalysisJob job where job.id = :id and job.user.id = :userId")
+    Optional<Long> findRecordIdForOwner(@Param("id") Long id, @Param("userId") Long userId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select job from AiAnalysisJob job where job.id = :id")
     Optional<AiAnalysisJob> findByIdForUpdate(@Param("id") Long id);

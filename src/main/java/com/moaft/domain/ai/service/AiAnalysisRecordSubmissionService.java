@@ -1,7 +1,6 @@
 package com.moaft.domain.ai.service;
 
 import com.moaft.domain.ai.dto.AiAnalysisDto;
-import com.moaft.domain.ai.entity.AnalysisJobStatus;
 import com.moaft.domain.ai.repository.AiAnalysisJobRepository;
 import com.moaft.domain.record.entity.MaterialRole;
 import com.moaft.domain.record.entity.ProductionStep;
@@ -15,6 +14,7 @@ import com.moaft.global.exception.ErrorCode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import tools.jackson.core.JacksonException;
@@ -52,11 +52,20 @@ public class AiAnalysisRecordSubmissionService {
         if (record.getStatus() != RecordStatus.DRAFT) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
-        if (repository.existsByRecord_IdAndStatusIn(recordId,
-                EnumSet.of(AnalysisJobStatus.PENDING, AnalysisJobStatus.RUNNING))) {
-            throw new BusinessException(ErrorCode.AI_ANALYSIS_ALREADY_RUNNING);
-        }
+        jobs.requireNoActiveJob(recordId);
+        return jobs.createJob(record.getUser(), record, buildRequest(record, userId));
+    }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public AiAnalysisJobService.JobStatus retry(Long analysisId, Long userId) {
+        // 새 작업 접수와 같은 순서로 잠가 동일 초안의 중복 실행을 막는다.
+        repository.findRecordIdForOwner(analysisId, userId)
+                .ifPresent(recordId -> entityManager.find(Record.class, recordId, LockModeType.PESSIMISTIC_WRITE));
+        return jobs.retryJob(analysisId, userId, record -> buildRequest(record, userId));
+    }
+
+    private AiAnalysisDto.Request buildRequest(Record record, Long userId) {
+        Long recordId = record.getId();
         List<RecordMaterial> savedMaterials = entityManager.createQuery("""
                 select material from RecordMaterial material
                 left join fetch material.mediaAsset
@@ -84,12 +93,11 @@ public class AiAnalysisRecordSubmissionService {
                 .filter(StringUtils::hasText)
                 .findFirst()
                 .orElse(null);
-        var request = new AiAnalysisDto.Request(
+        return new AiAnalysisDto.Request(
                 AiAnalysisDto.RecordType.valueOf(record.getRecordType().name()),
                 record.getResultType() == null ? null : record.getResultType().name(),
                 record.getCategory() == null ? null : record.getCategory().getName(),
                 record.getDescription(), materials, finalResult, reference);
-        return jobs.createJob(record.getUser(), record, request);
     }
 
     private AiAnalysisDto.ReferenceRecord findReference(Long recordId, Long userId) {

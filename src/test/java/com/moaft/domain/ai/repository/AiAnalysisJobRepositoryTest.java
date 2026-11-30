@@ -37,7 +37,7 @@ class AiAnalysisJobRepositoryTest {
     void savesAndFindsPendingAnalysisJob() {
         User user = insertUser();
         LocalDateTime requestedAt = LocalDateTime.of(2026, 1, 1, 12, 0);
-        AiAnalysisJob job = AiAnalysisJob.pending(user, null, AnalysisType.PRODUCTION, requestedAt);
+        AiAnalysisJob job = AiAnalysisJob.pending(user, null, AnalysisType.PRODUCTION, requestedAt, "{}");
 
         Long jobId = repository.saveAndFlush(job).getId();
         assertThat(jobId).isNotNull();
@@ -47,6 +47,8 @@ class AiAnalysisJobRepositoryTest {
             assertThat(savedJob.getUser().getId()).isEqualTo(user.getId());
             assertThat(savedJob.getAnalysisType()).isEqualTo(AnalysisType.PRODUCTION);
             assertThat(savedJob.getStatus()).isEqualTo(AnalysisJobStatus.PENDING);
+            assertThat(savedJob.getAttemptCount()).isEqualTo(1);
+            assertThat(savedJob.getRequestData()).isEqualTo("{}");
             assertThat(savedJob.getRequestedAt()).isEqualTo(requestedAt);
         });
     }

@@ -34,6 +34,12 @@ public class AiAnalysisJob {
     @Column(nullable = false, length = 20, columnDefinition = "VARCHAR(20)")
     private AnalysisJobStatus status = AnalysisJobStatus.PENDING;
 
+    @Column(nullable = false)
+    private int attemptCount = 1;
+
+    @Column(columnDefinition = "JSON")
+    private String requestData;
+
     @Column(length = 500)
     private String errorMessage;                // 실패했을 때만
 
@@ -45,13 +51,24 @@ public class AiAnalysisJob {
     @Column(nullable = true, columnDefinition = "JSON")
     private String resultData;                  // AI 분석 후보 전체 (완료 전·실패 시 null)
 
-    public static AiAnalysisJob pending(User user, Record record, AnalysisType analysisType, LocalDateTime requestedAt) {
+    public static AiAnalysisJob pending(User user, Record record, AnalysisType analysisType, LocalDateTime requestedAt,
+                                        String requestData) {
         AiAnalysisJob job = new AiAnalysisJob();
         job.user = user;
         job.record = record;
         job.analysisType = analysisType;
         job.requestedAt = requestedAt;
+        job.requestData = requestData;
         return job;
+    }
+
+    public void retry(String requestData) {
+        this.requestData = requestData;
+        attemptCount++;
+        status = AnalysisJobStatus.PENDING;
+        errorMessage = null;
+        completedAt = null;
+        resultData = null;
     }
 
     public boolean start() {

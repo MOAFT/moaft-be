@@ -34,14 +34,14 @@ public class AiAnalysisJobWorker {
         try {
             executor.execute(() -> run(event));
         } catch (TaskRejectedException e) {
-            markFailed(event.analysisId(), e);
+            markFailed(event, e);
         }
     }
 
     private void run(AiAnalysisJobService.JobCreated event) {
         Long analysisId = event.analysisId();
         try {
-            if (!jobs.startJob(analysisId)) {
+            if (!jobs.startJob(analysisId, event.attemptCount())) {
                 return;
             }
             AiAnalysisDto.Request request = objectMapper.readValue(event.requestJson(), AiAnalysisDto.Request.class);
@@ -49,18 +49,18 @@ public class AiAnalysisJobWorker {
                 case PRODUCTION -> analysis.analyzeProduction(request);
                 case VARIATION -> analysis.analyzeVariation(request);
             };
-            jobs.completeJob(analysisId, objectMapper.writeValueAsString(result));
+            jobs.completeJob(analysisId, event.attemptCount(), objectMapper.writeValueAsString(result));
         } catch (RuntimeException e) {
-            markFailed(analysisId, e);
+            markFailed(event, e);
         }
     }
 
-    private void markFailed(Long analysisId, RuntimeException cause) {
-        log.warn("AI analysis job {} failed ({})", analysisId, cause.getClass().getSimpleName());
+    private void markFailed(AiAnalysisJobService.JobCreated event, RuntimeException cause) {
+        log.warn("AI analysis job {} failed ({})", event.analysisId(), cause.getClass().getSimpleName());
         try {
-            jobs.failJob(analysisId);
+            jobs.failJob(event.analysisId(), event.attemptCount());
         } catch (RuntimeException e) {
-            log.error("Could not persist failure for AI analysis job {}", analysisId, e);
+            log.error("Could not persist failure for AI analysis job {}", event.analysisId(), e);
         }
     }
 }
