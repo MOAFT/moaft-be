@@ -6,13 +6,9 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
 import java.time.LocalDateTime;
 
 @Entity
-@EntityListeners(AuditingEntityListener.class)
 @Table(name = "ai_analysis_job")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -41,7 +37,6 @@ public class AiAnalysisJob {
     @Column(length = 500)
     private String errorMessage;                // 실패했을 때만
 
-    @CreatedDate
     @Column(nullable = false, updatable = false)
     private LocalDateTime requestedAt;
 
@@ -49,4 +44,37 @@ public class AiAnalysisJob {
 
     @Column(nullable = true, columnDefinition = "JSON")
     private String resultData;                  // AI 분석 후보 전체 (완료 전·실패 시 null)
+
+    public static AiAnalysisJob pending(User user, Record record, AnalysisType analysisType, LocalDateTime requestedAt) {
+        AiAnalysisJob job = new AiAnalysisJob();
+        job.user = user;
+        job.record = record;
+        job.analysisType = analysisType;
+        job.requestedAt = requestedAt;
+        return job;
+    }
+
+    public boolean start() {
+        if (status != AnalysisJobStatus.PENDING) {
+            return false;
+        }
+        status = AnalysisJobStatus.RUNNING;
+        return true;
+    }
+
+    public void complete(String resultData, LocalDateTime completedAt) {
+        if (status == AnalysisJobStatus.RUNNING) {
+            this.resultData = resultData;
+            this.completedAt = completedAt;
+            status = AnalysisJobStatus.DONE;
+        }
+    }
+
+    public void fail(String errorMessage, LocalDateTime completedAt) {
+        if (status == AnalysisJobStatus.PENDING || status == AnalysisJobStatus.RUNNING) {
+            this.errorMessage = errorMessage;
+            this.completedAt = completedAt;
+            status = AnalysisJobStatus.FAILED;
+        }
+    }
 }

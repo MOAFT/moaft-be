@@ -7,13 +7,11 @@ import com.moaft.domain.user.entity.User;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -39,10 +37,7 @@ class AiAnalysisJobRepositoryTest {
     void savesAndFindsPendingAnalysisJob() {
         User user = insertUser();
         LocalDateTime requestedAt = LocalDateTime.of(2026, 1, 1, 12, 0);
-        AiAnalysisJob job = BeanUtils.instantiateClass(AiAnalysisJob.class);
-        ReflectionTestUtils.setField(job, "user", user);
-        ReflectionTestUtils.setField(job, "analysisType", AnalysisType.PRODUCTION);
-        ReflectionTestUtils.setField(job, "requestedAt", requestedAt);
+        AiAnalysisJob job = AiAnalysisJob.pending(user, null, AnalysisType.PRODUCTION, requestedAt);
 
         Long jobId = repository.saveAndFlush(job).getId();
         assertThat(jobId).isNotNull();
