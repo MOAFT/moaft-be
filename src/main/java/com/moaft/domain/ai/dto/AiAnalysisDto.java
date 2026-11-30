@@ -1,6 +1,10 @@
 
 package com.moaft.domain.ai.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 import java.util.List;
 
 public class AiAnalysisDto {
@@ -13,30 +17,31 @@ public class AiAnalysisDto {
     public enum MaterialType {
         TEXT,
         IMAGE,
+        VIDEO,
         LINK,
         FILE
     }
 
     public record Request(
-            RecordType recordType,
+            @NotNull RecordType recordType,
             String resultType,
             String category,
             String workSummary,
-            List<Material> materials,
+            List<@NotNull @Valid Material> materials,
             String finalResult,
-            ReferenceRecord referenceRecord
+            @Valid ReferenceRecord referenceRecord
     ) {
     }
 
     public record Material(
-            MaterialType type,
-            String content
+            @NotNull MaterialType type,
+            @NotBlank String content
     ) {
     }
 
     public record ReferenceRecord(
             String title,
-            List<ReferenceStep> steps
+            List<@NotNull ReferenceStep> steps
     ) {
     }
 
@@ -47,12 +52,15 @@ public class AiAnalysisDto {
     ) {
     }
 
+    public sealed interface AnalysisResult permits ProductionResult, VariationResult {
+    }
+
     public record ProductionResult(
             String title,
             List<String> hashTags, // 검색용 해시태그 정확히 5개
             String specificCategory, // 세부 카테고리 (예시: 기존 카테고리가 그냥 이미지였다면 -> 브랜드 이미지)
             List<ProductionStep> steps
-    ) {
+    ) implements AnalysisResult {
     }
 
     public record ProductionStep(
@@ -79,7 +87,7 @@ public class AiAnalysisDto {
             List<String> hashTags, // 검색용 해시태그 정확히 5개
             String specificCategory, // 세부 카테고리 (예시: 기존 카테고리가 그냥 이미지였다면 -> 브랜드 이미지)
             List<VariationStep> variations
-    ) {
+    ) implements AnalysisResult {
     }
 
     public record VariationStep(

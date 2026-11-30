@@ -1,6 +1,7 @@
 
 package com.moaft.domain.ai.service;
 
+import com.moaft.domain.ai.AiAnalysisTestOutput;
 import com.moaft.domain.ai.dto.AiAnalysisDto;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -79,28 +80,11 @@ ChatGPT: 기존 고양이 캐릭터의 외형과 표정을 유지하면서 배�
         assertNotNull(result.steps());
         assertFalse(result.steps().isEmpty());
 
-        System.out.println("=== 제작 과정 기본 분석 ===");
-        System.out.println("제목: " + result.title());
-        System.out.println("해시태그: " + result.hashTags());
-        System.out.println("세부 카테고리: " + result.specificCategory());
-        System.out.println("======================");
-
         for (AiAnalysisDto.ProductionStep step : result.steps()) {
             assertNotNull(step.candidates());
             assertEquals(3, step.candidates().size());
-
-            System.out.println("단계: " + step.name());
-            System.out.println("도구: " + step.tools());
-            for (AiAnalysisDto.Candidate candidate : step.candidates()) {
-                System.out.println("=== 후보 ===");
-                for (AiAnalysisDto.ProductionDescription description : candidate.productionDescriptions()) {
-                    System.out.println("설명: " + description.description());
-                    System.out.println("프롬프트: " + description.prompts());
-                }
-            }
-            System.out.println("중간 결과물: " + step.intermediateResults());
-            System.out.println("----------------------");
         }
+        AiAnalysisTestOutput.printProduction(result);
     }
     @Test
     @DisplayName("변화 과정 분석")
