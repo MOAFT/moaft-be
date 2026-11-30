@@ -19,3 +19,11 @@ spring:
         api-key: ${GEMINI_API_KEY}
         chat:
           model: gemini-3.5-flash-lite
+
+app:
+  fe-url: ${FE_URL:http://localhost:5173}
+
+jwt:
+  secret: ${JWT_SECRET}
+  access-token-expiration: 30m
+  refresh-token-expiration: 14d
