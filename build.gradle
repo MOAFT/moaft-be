@@ -57,7 +57,11 @@ tasks.register('aiAnalysisTest', Test) {
 	useJUnitPlatform {
 		includeTags 'external'
 	}
+	testLogging {
+		showStandardStreams = true
+	}
 	filter {
 		includeTestsMatching 'com.moaft.domain.ai.service.AiAnalysisServiceTest'
+		includeTestsMatching 'com.moaft.domain.ai.controller.AiAnalysisApiIntegrationTest'
 	}
 }

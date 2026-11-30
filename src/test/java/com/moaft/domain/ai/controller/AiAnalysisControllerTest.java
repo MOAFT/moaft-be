@@ -1,161 +1,113 @@
 package com.moaft.domain.ai.controller;
 
-import com.moaft.domain.ai.service.AiAnalysisService;
+import com.moaft.domain.ai.entity.AnalysisJobStatus;
+import com.moaft.domain.ai.service.AiAnalysisJobService;
+import com.moaft.domain.ai.service.AiAnalysisRecordSubmissionService;
+import com.moaft.global.exception.BusinessException;
+import com.moaft.global.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.messages.AssistantMessage;
-import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.model.Generation;
-import org.springframework.ai.chat.prompt.ChatOptions;
-import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.retry.TransientAiException;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
 
-import java.util.List;
+import java.time.LocalDateTime;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.assertArg;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AiAnalysisController.class)
-@Import(AiAnalysisService.class)
 class AiAnalysisControllerTest {
 
-    private static final String PATH = "/api/v1/ai/analysis";
-    private static final String PRODUCTION_REQUEST = """
-            {"record_type": "PRODUCTION", "work_summary": "캐릭터 제작"}
-            """;
+    private static final String SUBMIT = "/api/v1/records/101/ai-analyses";
+    private static final String JOB = "/api/v1/ai-analyses/501";
+    private static final LocalDateTime REQUESTED_AT = LocalDateTime.of(2026, 11, 30, 13, 0);
 
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
     @MockitoBean
-    private ChatModel chatModel;
+    private AiAnalysisRecordSubmissionService submissions;
+
+    @MockitoBean
+    private AiAnalysisJobService jobs;
 
     @Test
-    void returnsProductionAnalysisWithSnakeCaseFields() throws Exception {
-        givenModelResponse("""
-                {
-                  "title": "제작 기록",
-                  "hashTags": ["고양이", "일러스트", "파스텔", "캐릭터", "배경"],
-                  "specificCategory": "캐릭터 일러스트",
-                  "steps": [{"name": "초안 제작", "tools": ["Gemini"], "candidates": [],
-                             "intermediateResults": ["고양이 스케치"]}]
-                }
-                """);
+    void acceptsWithoutRequestBodyAndReturnsTheStatusUrl() throws Exception {
+        when(submissions.submit(101L, 7L)).thenReturn(
+                new AiAnalysisJobService.JobStatus(501L, 101L, AnalysisJobStatus.PENDING, REQUESTED_AT, null, null));
 
-        mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("""
-                        {
-                          "record_type": "PRODUCTION",
-                          "result_type": "IMAGE",
-                          "category": "이미지",
-                          "work_summary": "고양이 캐릭터 제작",
-                          "materials": [{"type": "TEXT", "content": "작업 대화"}]
-                        }
-                        """))
-                .andExpect(result -> assertThat(result.getResolvedException()).isNull())
+        mockMvc.perform(post(SUBMIT).principal(() -> "7"))
+                .andExpect(status().isAccepted())
+                .andExpect(header().string("Location", JOB))
+                .andExpect(jsonPath("$.analysis_id").value(501))
+                .andExpect(jsonPath("$.record_id").value(101))
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.attempt_count").value(1))
+                .andExpect(jsonPath("$.created_at").isString());
+    }
+
+    @Test
+    void usesSucceededAsTheHttpStatusNameForDoneJobs() throws Exception {
+        when(jobs.getStatus(501L, 7L)).thenReturn(new AiAnalysisJobService.JobStatus(
+                501L, 101L, AnalysisJobStatus.DONE, REQUESTED_AT, REQUESTED_AT.plusSeconds(10), null));
+
+        mockMvc.perform(get(JOB).principal(() -> "7"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value("제작 기록"))
-                .andExpect(jsonPath("$.hash_tags.length()").value(5))
-                .andExpect(jsonPath("$.specific_category").value("캐릭터 일러스트"))
-                .andExpect(jsonPath("$.steps[0].intermediate_results[0]").value("고양이 스케치"));
-        verify(chatModel).call(assertArg((Prompt prompt) ->
-                assertThat(prompt.getContents()).contains("PRODUCTION", "IMAGE", "이미지", "고양이 캐릭터 제작", "작업 대화")));
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.completed_at").isString());
     }
 
     @Test
-    void returnsVariationAnalysisWithoutReferenceRecord() throws Exception {
-        givenModelResponse("""
-                {
-                  "title": "변화 기록",
-                  "hashTags": ["고양이", "일러스트", "파스텔", "캐릭터", "배경"],
-                  "specificCategory": "캐릭터 일러스트",
-                  "variations": [{"name": "배경 변경", "tool": "Gemini",
-                                  "descriptionCandidates": ["배경색을 변경했습니다."],
-                                  "prompt": "배경색 바꾸기", "result": "새 배경", "connections": []}]
-                }
-                """);
+    void returnsStoredCandidates() throws Exception {
+        when(jobs.getResult(501L, 7L)).thenReturn(objectMapper.readTree("""
+                {"title":"포스터","hash_tags":["책"],"specific_category":"행사 포스터","steps":[]}
+                """));
 
-        mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("""
-                        {"record_type": "VARIATION", "work_summary": "배경 변경"}
-                        """))
-                .andExpect(result -> assertThat(result.getResolvedException()).isNull())
+        mockMvc.perform(get(JOB + "/candidates").principal(() -> "7"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.variations[0].description_candidates[0]").value("배경색을 변경했습니다."));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {
-            "{}",
-            "{",
-            "{\"record_type\":\"OTHER\"}",
-            "{\"record_type\":\"PRODUCTION\",\"materials\":[null]}",
-            "{\"record_type\":\"PRODUCTION\",\"materials\":[{\"type\":\"TEXT\",\"content\":\" \"}]}"
-    })
-    void rejectsInvalidInputBeforeCallingAnalysis(String body) throws Exception {
-        mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("C001"));
-        verifyNoInteractions(chatModel);
+                .andExpect(jsonPath("$.title").value("포스터"))
+                .andExpect(jsonPath("$.steps").isArray());
     }
 
     @Test
-    void returnsStandardErrorWhenModelCallFails() throws Exception {
-        when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
-        when(chatModel.call(any(Prompt.class))).thenThrow(new TransientAiException("Gemini unavailable"));
-
-        mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(PRODUCTION_REQUEST))
-                .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.code").value("AI001"))
-                .andExpect(jsonPath("$.message").value("AI 분석 결과를 가져오지 못했습니다."));
-        verify(chatModel).call(any(Prompt.class));
+    void requiresAnAuthenticatedPrincipal() throws Exception {
+        mockMvc.perform(post(SUBMIT).header("X-User-Id", "7"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("A001"));
+        mockMvc.perform(get(JOB).principal(() -> "not-an-id"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get(JOB + "/candidates"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(submissions, jobs);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {
-            "not JSON",
-            "{\"hashTags\":[\"a\",\"b\",\"c\",\"d\"],\"specificCategory\":\"일러스트\"}",
-            "{\"hashTags\":[\"a\",\" A \",\"b\",\"c\",\"d\"],\"specificCategory\":\"일러스트\"}",
-            "{\"hashTags\":[\"a\",\"b\",\"c\",\"d\",\"#e\"],\"specificCategory\":\"일러스트\"}",
-            "{\"hashTags\":[\"a\",\"b\",\"c\",\"d\",\"e\"],\"specificCategory\":\" \"}"
-    })
-    void rejectsInvalidModelResponses(String response) throws Exception {
-        givenModelResponse(response);
+    @Test
+    void returnsConflictWhenAnalysisIsAlreadyRunning() throws Exception {
+        when(submissions.submit(101L, 7L))
+                .thenThrow(new BusinessException(ErrorCode.AI_ANALYSIS_ALREADY_RUNNING));
 
-        mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(PRODUCTION_REQUEST))
-                .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.code").value("AI001"));
-        verify(chatModel).call(any(Prompt.class));
+        mockMvc.perform(post(SUBMIT).principal(() -> "7"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("AI004"));
     }
 
-    private void givenModelResponse(String response) {
-        when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
-        when(chatModel.call(any(Prompt.class)))
-                .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(response)))));
-    }
+    @Test
+    void rejectsAnotherUsersResultRequest() throws Exception {
+        when(jobs.getResult(501L, 7L))
+                .thenThrow(new BusinessException(ErrorCode.RECORD_ACCESS_DENIED));
 
-    @TestConfiguration(proxyBeanMethods = false)
-    static class ChatClientConfiguration {
-
-        @Bean
-        ChatClient.Builder chatClientBuilder(ChatModel chatModel) {
-            return ChatClient.builder(chatModel);
-        }
+        mockMvc.perform(get(JOB + "/candidates").principal(() -> "7"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("R002"));
     }
 }
