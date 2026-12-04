@@ -36,4 +36,12 @@ public class RefreshToken {
 
     @Column(nullable = false)
     private LocalDateTime expiredAt;
+
+    public static RefreshToken create(User user, String token, LocalDateTime expiredAt) {
+        RefreshToken refreshToken = new RefreshToken();
+        refreshToken.user = user;
+        refreshToken.token = token;
+        refreshToken.expiredAt = expiredAt;
+        return refreshToken;
+    }
 }
