@@ -17,8 +17,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    public static final String ERROR_CODE_ATTRIBUTE="jstErrorCode";
-    private static final String BEARER = "Bearer";
+    public static final String ERROR_CODE_ATTRIBUTE="jwtErrorCode";
+    private static final String BEARER = "Bearer ";
 
     private final JwtProvider jwtProvider;
 
