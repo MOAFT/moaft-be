@@ -1,19 +1,34 @@
 
 package com.moaft.domain.ai.service;
 
+import com.moaft.domain.ai.AiAnalysisTestOutput;
 import com.moaft.domain.ai.dto.AiAnalysisDto;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.model.chat.client.autoconfigure.ChatClientAutoConfiguration;
+import org.springframework.ai.model.google.genai.autoconfigure.chat.GoogleGenAiChatAutoConfiguration;
+import org.springframework.ai.model.tool.autoconfigure.ToolCallingAutoConfiguration;
+import org.springframework.ai.retry.autoconfigure.SpringAiRetryAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.util.List;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
+@SpringBootTest(classes = AiAnalysisService.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@ImportAutoConfiguration({
+        JacksonAutoConfiguration.class,
+        ToolCallingAutoConfiguration.class,
+        SpringAiRetryAutoConfiguration.class,
+        GoogleGenAiChatAutoConfiguration.class,
+        ChatClientAutoConfiguration.class
+})
 @ActiveProfiles("local")
 @Tag("external")
 @DisplayName("AI 분석 서비스 통합 테스트")
@@ -28,7 +43,7 @@ class AiAnalysisServiceTest {
         AiAnalysisDto.Request request = new AiAnalysisDto.Request(
                 AiAnalysisDto.RecordType.PRODUCTION,
                 "IMAGE",
-                "CHARACTER",
+                "이미지",
                 "AI를 활용한 캐릭터 이미지 제작",
                 List.of(
                         new AiAnalysisDto.Material(
@@ -61,31 +76,15 @@ ChatGPT: 기존 고양이 캐릭터의 외형과 표정을 유지하면서 배�
 
         assertNotNull(result);
         assertNotNull(result.title());
-        assertNotNull(result.description());
+        assertSearchMetadata(request, result.hashTags(), result.specificCategory());
         assertNotNull(result.steps());
         assertFalse(result.steps().isEmpty());
-
-        System.out.println("=== 제작 과정 기본 분석 ===");
-        System.out.println("제목: " + result.title());
-        System.out.println("설명: " + result.description());
-        System.out.println("======================");
 
         for (AiAnalysisDto.ProductionStep step : result.steps()) {
             assertNotNull(step.candidates());
             assertEquals(3, step.candidates().size());
-
-            System.out.println("단계: " + step.name());
-            System.out.println("도구: " + step.tools());
-            for (AiAnalysisDto.Candidate candidate : step.candidates()) {
-                System.out.println("=== 후보 ===");
-                for (AiAnalysisDto.ProductionDescription description : candidate.productionDescriptions()) {
-                    System.out.println("설명: " + description.description());
-                    System.out.println("프롬프트: " + description.prompts());
-                }
-            }
-            System.out.println("중간 결과물: " + step.intermediateResults());
-            System.out.println("----------------------");
         }
+        AiAnalysisTestOutput.printProduction(result);
     }
     @Test
     @DisplayName("변화 과정 분석")
@@ -93,7 +92,7 @@ ChatGPT: 기존 고양이 캐릭터의 외형과 표정을 유지하면서 배�
         AiAnalysisDto.Request request = new AiAnalysisDto.Request(
                 AiAnalysisDto.RecordType.VARIATION,
                 "IMAGE",
-                "CHARACTER",
+                "이미지",
                 "기존 고양이 캐릭터의 디자인 변화",
                 List.of(
                         new AiAnalysisDto.Material(
@@ -130,13 +129,14 @@ ChatGPT: 기존 고양이 캐릭터의 외형과 표정을 유지하면서 배�
 
         assertNotNull(result);
         assertNotNull(result.title());
-        assertNotNull(result.description());
+        assertSearchMetadata(request, result.hashTags(), result.specificCategory());
         assertNotNull(result.variations());
         assertFalse(result.variations().isEmpty());
 
         System.out.println("=== 변화 과정 분석 ===");
         System.out.println("제목: " + result.title());
-        System.out.println("설명: " + result.description());
+        System.out.println("해시태그: " + result.hashTags());
+        System.out.println("세부 카테고리: " + result.specificCategory());
         System.out.println("======================");
 
         for (AiAnalysisDto.VariationStep variation : result.variations()) {
@@ -151,5 +151,24 @@ ChatGPT: 기존 고양이 캐릭터의 외형과 표정을 유지하면서 배�
             System.out.println("연결 관계: " + variation.connections());
             System.out.println("----------------------");
         }
+    }
+
+    private void assertSearchMetadata(AiAnalysisDto.Request request, List<String> hashTags, String specificCategory) {
+        assertNotNull(hashTags);
+        assertEquals(5, hashTags.size());
+        for (String hashTag : hashTags) {
+            assertNotNull(hashTag);
+            assertFalse(hashTag.isBlank());
+            assertFalse(hashTag.contains("#"));
+        }
+        assertEquals(5L, hashTags.stream()
+                .map(tag -> tag.strip().toLowerCase(Locale.ROOT))
+                .distinct()
+                .count());
+
+        assertNotNull(specificCategory);
+        assertFalse(specificCategory.isBlank());
+        assertFalse(specificCategory.strip().equalsIgnoreCase(request.category()));
+        assertFalse(specificCategory.strip().equalsIgnoreCase(request.resultType()));
     }
 }
