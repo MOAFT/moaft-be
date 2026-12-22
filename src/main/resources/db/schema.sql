@@ -213,6 +213,8 @@ CREATE TABLE `ai_analysis_job` (
                                    `record_id`     BIGINT       NULL,
                                    `analysis_type` VARCHAR(20)  NOT NULL,
                                    `status`        VARCHAR(20)  NOT NULL,
+                                   `attempt_count` INT          NOT NULL DEFAULT 1,
+                                   `request_data`  JSON         NULL,
                                    `error_message` VARCHAR(500) NULL,
                                    `requested_at`  DATETIME     NOT NULL,
                                    `completed_at`  DATETIME     NULL,

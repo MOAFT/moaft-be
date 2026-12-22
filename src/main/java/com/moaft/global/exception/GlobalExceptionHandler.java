@@ -21,12 +21,9 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.from(errorCode));
     }
 
-    // @Valid 검증 실패, JSON 형식 오류, 없는 enum 값
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
-    public ResponseEntity<ErrorResponse> handleInvalidInput(Exception e) {
-        ErrorCode errorCode = ErrorCode.INVALID_INPUT;
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ErrorResponse.from(errorCode));
+    public ResponseEntity<ErrorResponse> handleInvalidInput() {
+        return ResponseEntity.badRequest().body(ErrorResponse.from(ErrorCode.INVALID_INPUT));
+
     }
 }
