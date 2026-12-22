@@ -47,3 +47,5 @@ jobs:
 
       - name: 빌드 및 테스트
         run: ./gradlew build      # 테스트 포함. 하나라도 실패하면 CI 실패
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
