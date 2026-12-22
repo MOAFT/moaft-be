@@ -34,4 +34,12 @@ public class UserPolicyDocument {
     @CreatedDate
     @Column(nullable = false, updatable = false)
     private LocalDateTime agreedAt;
+
+    public static UserPolicyDocument agree(User user, PolicyDocument policyDocument) {
+        UserPolicyDocument agreement = new UserPolicyDocument();
+        agreement.user = user;
+        agreement.policyDocument = policyDocument;
+        agreement.isAgreed = true;
+        return agreement;
+    }
 }

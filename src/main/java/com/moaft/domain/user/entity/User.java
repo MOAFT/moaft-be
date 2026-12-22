@@ -1,6 +1,7 @@
 package com.moaft.domain.user.entity;
 
 import com.moaft.domain.record.entity.MediaAsset;
+import com.moaft.global.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -14,7 +15,7 @@ uniqueConstraints = {
 
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class User {
+public class User extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,6 +44,15 @@ public class User {
     @Column(length = 150)
     private String bio;
 
-    @Column(nullable = false, columnDefinition = "TINTINT(1)")
+    @Column(nullable = false, columnDefinition = "TINYINT(1)")
     private Boolean isProfilePublic = true;
+
+    public static User create(String username, String nickname, SocialProvider socialProvider, String oauthId) {
+        User user = new User();
+        user.username = username;
+        user.nickname = nickname;
+        user.socialProvider = socialProvider;
+        user.oauthId = oauthId;
+        return user;
+    }
 }

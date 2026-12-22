@@ -24,5 +24,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
     public ResponseEntity<ErrorResponse> handleInvalidInput() {
         return ResponseEntity.badRequest().body(ErrorResponse.from(ErrorCode.INVALID_INPUT));
+
     }
 }

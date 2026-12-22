@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import com.moaft.domain.user.entity.User;
@@ -48,6 +50,7 @@ public class MediaAsset {
     private LocalDateTime createdAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "uploaded_by_user_id", nullable = false)
+    @JoinColumn(name = "uploaded_by_user_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
     private User uploadedBy;
 }
