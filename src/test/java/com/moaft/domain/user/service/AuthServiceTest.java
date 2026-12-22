@@ -5,6 +5,7 @@ import com.moaft.domain.user.entity.User;
 import com.moaft.domain.user.repository.RefreshTokenRepository;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
+import com.moaft.global.exception.StaleRefreshTokenException;
 import com.moaft.global.security.jwt.JwtProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -106,6 +107,8 @@ public class AuthServiceTest {
             when(jwtProvider.getUserIdFromRefreshToken(OLD_TOKEN)).thenReturn(1L);
             when(refreshTokenRepository.findByToken(OLD_TOKEN)).thenReturn(Optional.empty());
             assertErrorCode(() -> authService.reissue(OLD_TOKEN), ErrorCode.INVALID_REFRESH_TOKEN);
+            assertThatThrownBy(() -> authService.reissue(OLD_TOKEN))
+                    .isInstanceOf(StaleRefreshTokenException.class);
             verify(refreshTokenRepository, never()).save(any());
         }
 
@@ -118,6 +121,8 @@ public class AuthServiceTest {
             when(refreshTokenRepository.findByToken(OLD_TOKEN)).thenReturn(Optional.of(saved));
 
             assertErrorCode(() -> authService.reissue(OLD_TOKEN), ErrorCode.INVALID_REFRESH_TOKEN);
+            assertThatThrownBy(() -> authService.reissue(OLD_TOKEN))
+                    .isNotInstanceOf(StaleRefreshTokenException.class);
             verify(refreshTokenRepository, never()).deleteByToken(any());
             verify(refreshTokenRepository, never()).save(any());
         }
@@ -132,6 +137,8 @@ public class AuthServiceTest {
             when(refreshTokenRepository.deleteByToken(OLD_TOKEN)).thenReturn(0);
 
             assertErrorCode(() -> authService.reissue(OLD_TOKEN), ErrorCode.INVALID_REFRESH_TOKEN);
+            assertThatThrownBy(() -> authService.reissue(OLD_TOKEN))
+                    .isInstanceOf(StaleRefreshTokenException.class);
             verify(refreshTokenRepository, never()).save(any());
         }
     }

@@ -5,6 +5,7 @@ import com.moaft.domain.user.entity.User;
 import com.moaft.domain.user.repository.RefreshTokenRepository;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
+import com.moaft.global.exception.StaleRefreshTokenException;
 import com.moaft.global.security.jwt.JwtProvider;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +31,7 @@ public class AuthService {
 
         // DB에 있는 토큰인지 확인 (이미 쓴 토큰이면 없음) → A004
         RefreshToken saved = refreshTokenRepository.findByToken(refreshToken)
-                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN));
+                .orElseThrow(StaleRefreshTokenException::new);
 
         User user = saved.getUser();
         if (!user.getId().equals(userId)) {
@@ -39,7 +40,7 @@ public class AuthService {
 
         // 동시에 다른 요청이 먼저 이 토큰을 사용했다면 0 → A004
         if (refreshTokenRepository.deleteByToken(refreshToken) == 0) {
-            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+            throw new StaleRefreshTokenException();
         }
 
         return issueTokens(user);

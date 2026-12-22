@@ -8,6 +8,7 @@ import com.moaft.domain.user.service.SignupService;
 import com.moaft.domain.user.service.TokenPair;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
+import com.moaft.global.exception.StaleRefreshTokenException;
 import com.moaft.global.response.ErrorResponse;
 import com.moaft.global.security.jwt.JwtProvider;
 import com.moaft.global.security.jwt.RefreshTokenCookie;
@@ -43,6 +44,10 @@ public class AuthController {
 
             return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie.toString())
                     .body(new ReissueResponse(tokenPair.accessToken()));
+        } catch (StaleRefreshTokenException e) {
+            // 다른 요청이 넣은 새 쿠키를 지우지 않도록 삭제 헤더 없이 응답
+            ErrorCode code = e.getErrorCode();
+            return ResponseEntity.status(code.getStatus()).body(ErrorResponse.from(code));
         } catch (BusinessException e) {
             ErrorCode code = e.getErrorCode();
             return ResponseEntity.status(code.getStatus())
