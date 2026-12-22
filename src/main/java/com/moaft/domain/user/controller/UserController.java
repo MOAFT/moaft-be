@@ -1,7 +1,6 @@
 package com.moaft.domain.user.controller;
 
-import com.google.common.net.HttpHeaders;
-import com.moaft.domain.user.entity.RefreshToken;
+import org.springframework.http.HttpHeaders;
 import com.moaft.domain.user.service.UserService;
 import com.moaft.global.security.jwt.RefreshTokenCookie;
 import lombok.RequiredArgsConstructor;
@@ -18,8 +17,8 @@ public class UserController {
     private final UserService userService;
 
     @DeleteMapping("/withdraw")
-    public ResponseEntity<Void> withdraw(@AuthenticationPrincipal Long useId) {
-        userService.withdraw(useId);
+    public ResponseEntity<Void> withdraw(@AuthenticationPrincipal Long userId) {
+        userService.withdraw(userId);
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, RefreshTokenCookie.delete().toString())
                 .build();

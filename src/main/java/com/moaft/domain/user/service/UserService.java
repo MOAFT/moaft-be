@@ -4,9 +4,9 @@ import com.moaft.domain.user.entity.User;
 import com.moaft.domain.user.repository.UserRepository;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
