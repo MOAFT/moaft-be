@@ -37,8 +37,11 @@ public class AuthService {
             throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
 
-        // 이전 토큰을 지우고 새로 발급
-        refreshTokenRepository.delete(saved);
+        // 동시에 다른 요청이 먼저 이 토큰을 사용했다면 0 → A004
+        if (refreshTokenRepository.deleteByToken(refreshToken) == 0) {
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+
         return issueTokens(user);
     }
 
@@ -56,7 +59,6 @@ public class AuthService {
         if (refreshToken == null || refreshToken.isBlank()) {
             return;
         }
-        refreshTokenRepository.findByToken(refreshToken)
-                .ifPresent(refreshTokenRepository::delete);
+        refreshTokenRepository.deleteByToken(refreshToken);
     }
 }

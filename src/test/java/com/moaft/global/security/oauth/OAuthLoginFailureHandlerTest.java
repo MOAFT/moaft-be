@@ -4,6 +4,9 @@ import com.moaft.global.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -16,14 +19,18 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 
+@ExtendWith(MockitoExtension.class)
 class OAuthLoginFailureHandlerTest {
+
+    @Mock CookieAuthorizationRequestRepository cookieAuthorizationRequestRepository;
 
     private OAuthLoginFailureHandler handler;
 
     @BeforeEach
     void setUp() {
-        handler = new OAuthLoginFailureHandler();
+        handler = new OAuthLoginFailureHandler(cookieAuthorizationRequestRepository);
         ReflectionTestUtils.setField(handler, "feUrl", "http://localhost:5173");
     }
 
@@ -99,5 +106,6 @@ class OAuthLoginFailureHandlerTest {
 
         assertThat(response.getRedirectedUrl())
                 .isEqualTo("http://localhost:5173/login?error=" + ErrorCode.GOOGLE_LOGIN_CANCELLED.getCode());
+        verify(cookieAuthorizationRequestRepository).deleteCookie(response);
     }
 }

@@ -15,6 +15,7 @@ import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
 import com.moaft.global.security.jwt.JwtProvider;
 import com.moaft.global.security.jwt.SignupTokenClaims;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -29,6 +30,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.dao.DataIntegrityViolationException;
 
+import java.sql.SQLException;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,6 +99,13 @@ class SignupServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(expected);
+    }
+
+    // 실제 DB처럼 "어떤 UNIQUE 제약을 어겼는지" 이름이 담긴 예외를 만든다
+    private DataIntegrityViolationException uniqueViolation(String constraintName) {
+        ConstraintViolationException cause =
+                new ConstraintViolationException("duplicate", new SQLException("duplicate"), constraintName);
+        return new DataIntegrityViolationException("duplicate", cause);
     }
 
     @Nested
@@ -209,12 +218,39 @@ class SignupServiceTest {
         }
 
         @Test
-        @DisplayName("동시 가입으로 DB 유니크 제약에 걸리면 U002")
+        @DisplayName("동시 가입으로 아이디 제약(UK_users_username)에 걸리면 U002")
         void duplicateUsernameRace() {
-            when(userRepository.saveAndFlush(any(User.class))).thenThrow(new DataIntegrityViolationException("dup"));
+            when(userRepository.saveAndFlush(any(User.class))).thenThrow(uniqueViolation("UK_users_username"));
 
             assertErrorCode(() -> signupService.signup(SIGNUP_TOKEN, validRequest()), ErrorCode.DUPLICATE_USERNAME);
             verify(authService, never()).issueTokens(any());
+        }
+
+        @Test
+        @DisplayName("동시 가입으로 소셜 계정 제약(UK_users_social)에 걸리면 A016")
+        void sameSocialAccountRace() {
+            when(userRepository.saveAndFlush(any(User.class))).thenThrow(uniqueViolation("UK_users_social"));
+
+            assertErrorCode(() -> signupService.signup(SIGNUP_TOKEN, validRequest()), ErrorCode.ALREADY_SIGNED_UP);
+            verify(authService, never()).issueTokens(any());
+        }
+
+        @Test
+        @DisplayName("제약 이름이 MySQL 메시지에만 있어도 구분한다 (users.UK_users_social → A016)")
+        void sameSocialAccountRace_fromMessage() {
+            SQLException mysql = new SQLException("Duplicate entry 'KAKAO-12345' for key 'users.UK_users_social'");
+            when(userRepository.saveAndFlush(any(User.class)))
+                    .thenThrow(new DataIntegrityViolationException("duplicate", mysql));
+
+            assertErrorCode(() -> signupService.signup(SIGNUP_TOKEN, validRequest()), ErrorCode.ALREADY_SIGNED_UP);
+        }
+
+        @Test
+        @DisplayName("어느 제약인지 알 수 없으면 U002")
+        void unknownConstraintRace() {
+            when(userRepository.saveAndFlush(any(User.class))).thenThrow(new DataIntegrityViolationException("dup"));
+
+            assertErrorCode(() -> signupService.signup(SIGNUP_TOKEN, validRequest()), ErrorCode.DUPLICATE_USERNAME);
         }
 
         @Test

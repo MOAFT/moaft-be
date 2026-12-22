@@ -6,12 +6,16 @@ import org.springframework.security.oauth2.client.web.DefaultOAuth2Authorization
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Set;
 
 public class OAuthAuthorizationRequestResolver implements OAuth2AuthorizationRequestResolver {
     public static final String BASE_URL = "/auth";
     private static final Set<String> PROVIDERS = Set.of("kakao", "google");
     public static final String REDIRECT_ATTR = "redirect";
+
+    // redirect가 너무 길면 인가 요청 쿠키가 브라우저 한도(4KB)를 넘어 버려진다
+    private static final int MAX_REDIRECT_BYTES = 512;
 
     private final DefaultOAuth2AuthorizationRequestResolver delegate;
 
@@ -49,7 +53,8 @@ public class OAuthAuthorizationRequestResolver implements OAuth2AuthorizationReq
     // 명세: "/"로 시작하는 FE 내부 경로만 허용, 아니면 "/" (오픈 리다이렉트 방지)
     private String safeRedirect(String redirect) {
         if (redirect == null || !redirect.startsWith("/")
-                || redirect.startsWith("//") || redirect.contains("\\")) {
+                || redirect.startsWith("//") || redirect.contains("\\")
+                || redirect.getBytes(StandardCharsets.UTF_8).length > MAX_REDIRECT_BYTES) {
             return "/";
         }
         return redirect;

@@ -16,6 +16,8 @@ import com.moaft.global.exception.ErrorCode;
 import com.moaft.global.security.jwt.JwtProvider;
 import com.moaft.global.security.jwt.SignupTokenClaims;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -86,15 +88,6 @@ public class SignupService {
         return !userRepository.existsByUsername(username);
     }
 
-    // 동시에 같은 아이디로 가입하면 위 검사를 통과할 수 있어 DB 유니크 제약으로 한 번 더 막는다
-    private User saveUser(User user) {
-        try {
-            return userRepository.saveAndFlush(user);
-        } catch (DataIntegrityViolationException e) {
-            throw new BusinessException(ErrorCode.DUPLICATE_USERNAME);
-        }
-    }
-
     // 앞뒤 공백을 지운 뒤 2~10자 (중복 허용)
     private String normalizeNickname(String nickname) {
         String stripped = nickname == null ? "" : nickname.strip();
@@ -131,5 +124,28 @@ public class SignupService {
             throw new BusinessException(ErrorCode.REQUIRED_POLICY_NOT_AGREED);
         }
         return agreed.stream().map(current::get).toList();
+    }
+
+    // 동시에 같은 아이디나 같은 소셜 계정으로 가입하는 경우
+    // DB 유니크 제약
+    private User saveUser(User user) {
+        try{
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            if (violates(e, "UK_users_social")) {
+                throw new BusinessException(ErrorCode.ALREADY_SIGNED_UP);
+            }
+            throw new BusinessException(ErrorCode.DUPLICATE_USERNAME);
+        }
+    }
+
+    // constraintName 포함 여부 확인
+    // MySQL은 "users.UK_users_social" 형태로 줄 수 있어 contains로 비교
+    private boolean violates(DataAccessException e, String constraintName) {
+        if (e.getCause() instanceof ConstraintViolationException cve && cve.getConstraintName() != null) {
+            return cve.getConstraintName().toLowerCase().contains(constraintName.toLowerCase());
+        }
+        String message = e.getMostSpecificCause().getMessage();
+        return message != null && message.toLowerCase().contains(constraintName.toLowerCase());
     }
 }

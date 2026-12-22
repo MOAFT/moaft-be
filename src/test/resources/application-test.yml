@@ -48,6 +48,6 @@ app:
   fe-url: ${FE_URL:http://localhost:5173}
 
 jwt:
-  secret: ${secrets.JWT_SECRET}
+  secret: ${JWT_SECRET}
   access-token-expiration: 30m
   refresh-token-expiration: 14d

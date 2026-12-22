@@ -61,12 +61,13 @@ public class AuthServiceTest {
             when(jwtProvider.createAccessToken(1L)).thenReturn("new-access");
             when(jwtProvider.createRefreshToken(1L)).thenReturn("new-refresh");
             when(jwtProvider.getRefreshTokenExpiration()).thenReturn(Duration.ofDays(14));
+            when(refreshTokenRepository.deleteByToken(OLD_TOKEN)).thenReturn(1);
 
             TokenPair result = authService.reissue(OLD_TOKEN);
 
             assertThat(result.accessToken()).isEqualTo("new-access");
             assertThat(result.refreshToken()).isEqualTo("new-refresh");
-            verify(refreshTokenRepository).delete(saved);   // 옛 토큰 삭제 여부
+            verify(refreshTokenRepository).deleteByToken(OLD_TOKEN);  // 옛 토큰 삭제 여부
 
             ArgumentCaptor<RefreshToken> captor = ArgumentCaptor.forClass(RefreshToken.class);
             verify(refreshTokenRepository).save(captor.capture());  // 저장된 새 토큰
@@ -117,7 +118,20 @@ public class AuthServiceTest {
             when(refreshTokenRepository.findByToken(OLD_TOKEN)).thenReturn(Optional.of(saved));
 
             assertErrorCode(() -> authService.reissue(OLD_TOKEN), ErrorCode.INVALID_REFRESH_TOKEN);
-            verify(refreshTokenRepository, never()).delete(any());
+            verify(refreshTokenRepository, never()).deleteByToken(any());
+            verify(refreshTokenRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("다른 요청이 먼저 토큰을 사용했으면 A004")
+        void consumedConcurrently() {
+            RefreshToken saved = RefreshToken.create(user, OLD_TOKEN, LocalDateTime.now().plusDays(1));
+            when(user.getId()).thenReturn(1L);
+            when(jwtProvider.getUserIdFromRefreshToken(OLD_TOKEN)).thenReturn(1L);
+            when(refreshTokenRepository.findByToken(OLD_TOKEN)).thenReturn(Optional.of(saved));
+            when(refreshTokenRepository.deleteByToken(OLD_TOKEN)).thenReturn(0);
+
+            assertErrorCode(() -> authService.reissue(OLD_TOKEN), ErrorCode.INVALID_REFRESH_TOKEN);
             verify(refreshTokenRepository, never()).save(any());
         }
     }
@@ -129,18 +143,17 @@ public class AuthServiceTest {
         @Test
         @DisplayName("DB에 존재하면 삭제")
         void deleteIfExists() {
-            RefreshToken saved = RefreshToken.create(user, OLD_TOKEN, LocalDateTime.now().plusDays(1));
-            when(refreshTokenRepository.findByToken(OLD_TOKEN)).thenReturn(Optional.of(saved));
+            when(refreshTokenRepository.deleteByToken(OLD_TOKEN)).thenReturn(1);
             authService.logout(OLD_TOKEN);
-            verify(refreshTokenRepository).delete(saved);
+            verify(refreshTokenRepository).deleteByToken(OLD_TOKEN);
         }
 
         @Test
-        @DisplayName("DB에 존재하지 않는 경우")
+        @DisplayName("DB에 존재하지 않거나 이미 삭제된 경우에도 에러 없음")
         void notInDb() {
-            when(refreshTokenRepository.findByToken(OLD_TOKEN)).thenReturn(Optional.empty());
-            authService.logout(OLD_TOKEN);  // 에러 나면 실패
-            verify(refreshTokenRepository, never()).delete(any());
+            when(refreshTokenRepository.deleteByToken(OLD_TOKEN)).thenReturn(0);
+            authService.logout(OLD_TOKEN);   // 예외가 나면 실패
+            verify(refreshTokenRepository).deleteByToken(OLD_TOKEN);
         }
 
         @Test
