@@ -6,7 +6,7 @@ import com.moaft.domain.user.repository.RefreshTokenRepository;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
 import com.moaft.global.security.jwt.JwtProvider;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

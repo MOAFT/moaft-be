@@ -1,12 +1,18 @@
 package com.moaft.global.security.jwt;
 
+import com.moaft.domain.user.entity.SocialProvider;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+
 import java.time.Duration;
+import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -85,5 +91,79 @@ class JwtProviderTest {
         String current = jwtProvider.createAccessToken(1L);
 
         assertThat(prior).isNotEqualTo(current);
+    }
+
+    @Test
+    @DisplayName("signup token을 발급하고 읽으면 같은 provider·oauthId가 나온다")
+    void signupToken_roundTrip() {
+        String token = jwtProvider.createSignupToken(SocialProvider.KAKAO, "12345");
+
+        SignupTokenClaims claims = jwtProvider.parseSignupToken(token);
+
+        assertThat(claims.provider()).isEqualTo(SocialProvider.KAKAO);
+        assertThat(claims.oauthId()).isEqualTo("12345");
+    }
+
+    @Test
+    @DisplayName("위조된 signup token 검증(A015)")
+    void tamperedSignupToken() {
+        String token = jwtProvider.createSignupToken(SocialProvider.GOOGLE, "sub-1") + 'x';
+
+        assertThatThrownBy(() -> jwtProvider.parseSignupToken(token))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_SIGNUP_TOKEN);
+    }
+
+    @Test
+    @DisplayName("access token이 signup token 자리에 쓰인 경우(A015)")
+    void accessTokenAsSignupToken() {
+        String token = jwtProvider.createAccessToken(1L);
+
+        assertThatThrownBy(() -> jwtProvider.parseSignupToken(token))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_SIGNUP_TOKEN);
+    }
+
+    @Test
+    @DisplayName("signup token이 없거나 비어 있으면 A015")
+    void missingSignupToken() {
+        for (String token : new String[]{null, "", " "}) {
+            assertThatThrownBy(() -> jwtProvider.parseSignupToken(token))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.INVALID_SIGNUP_TOKEN);
+        }
+    }
+
+    @Test
+    @DisplayName("만료된 signup token도 A015")
+    void expiredSignupToken() {
+        Date past = new Date(System.currentTimeMillis() - 60_000);
+        String token = Jwts.builder()
+                .subject("12345")
+                .claim("type", "signup")
+                .claim("provider", "KAKAO")
+                .issuedAt(new Date(past.getTime() - 600_000))
+                .expiration(past)
+                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET)))
+                .compact();
+
+        assertThatThrownBy(() -> jwtProvider.parseSignupToken(token))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_SIGNUP_TOKEN);
+    }
+
+    @Test
+    @DisplayName("signup token이 access token 자리에 쓰인 경우(A001)")
+    void signupTokenAsAccessToken() {
+        String token = jwtProvider.createSignupToken(SocialProvider.KAKAO, "12345");
+
+        assertThatThrownBy(() -> jwtProvider.getUserIdFromAccessToken(token))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_TOKEN);
     }
 }

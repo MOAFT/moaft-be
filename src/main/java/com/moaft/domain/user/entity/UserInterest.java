@@ -18,4 +18,11 @@ public class UserInterest {
     @JoinColumn(name = "user_id")
     private User user;
 
+    // user는 저장된 상태(id 있음)여야 한다
+    public static UserInterest create(User user, Interest interest) {
+        UserInterest userInterest = new UserInterest();
+        userInterest.id = new UserInterestId(user.getId(), interest);
+        userInterest.user = user;
+        return userInterest;
+    }
 }

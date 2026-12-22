@@ -1,5 +1,6 @@
 package com.moaft.global.security.jwt;
 
+import com.moaft.domain.user.entity.SocialProvider;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
 import io.jsonwebtoken.Claims;
@@ -24,6 +25,10 @@ public class JwtProvider {
     private static final String TOKEN_TYPE = "type";
     private static final String ACCESS = "access";
     private static final String REFRESH = "refresh";
+    private static final String SIGNUP = "signup";
+    private static final String PROVIDER = "provider";
+
+    private static final Duration SIGNUP_TOKEN_EXPIRATION = Duration.ofMinutes(10);
 
     private final JwtProperties jwtProperties;
     private SecretKey key;
@@ -81,13 +86,50 @@ public class JwtProvider {
         }
     }
 
-    private void checkType(Claims claims, String expected, ErrorCode invlaid) {
+    private void checkType(Claims claims, String expected, ErrorCode invalid) {
         if (!expected.equals(claims.get(TOKEN_TYPE, String.class))) {
-            throw new BusinessException(invlaid);
+            throw new BusinessException(invalid);
         }
     }
 
     public Duration getRefreshTokenExpiration() {
         return jwtProperties.refreshTokenExpiration();
+    }
+
+    public String createSignupToken(SocialProvider provider, String oauthId) {
+        Date now = new Date();
+        return Jwts.builder()
+                .id(UUID.randomUUID().toString())
+                .subject(oauthId)
+                .claim(TOKEN_TYPE, SIGNUP)
+                .claim(PROVIDER, provider.name())
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + SIGNUP_TOKEN_EXPIRATION.toMillis()))
+                .signWith(key)
+                .compact();
+    }
+
+    public Duration getSignupTokenExpiration() {
+        return SIGNUP_TOKEN_EXPIRATION;
+    }
+
+    // signup_token에서 소셜 계정 정보를 꺼낸다 → 없음·만료·위조·타입 불일치 모두 A015
+    public SignupTokenClaims parseSignupToken(String token) {
+        if (token == null || token.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_SIGNUP_TOKEN);
+        }
+        Claims claims = parse(token, ErrorCode.INVALID_SIGNUP_TOKEN, ErrorCode.INVALID_SIGNUP_TOKEN);
+        checkType(claims, SIGNUP, ErrorCode.INVALID_SIGNUP_TOKEN);
+
+        String oauthId = claims.getSubject();
+        String provider = claims.get(PROVIDER, String.class);
+        if (oauthId == null || oauthId.isBlank() || provider == null) {
+            throw new BusinessException(ErrorCode.INVALID_SIGNUP_TOKEN);
+        }
+        try {
+            return new SignupTokenClaims(SocialProvider.valueOf(provider), oauthId);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(ErrorCode.INVALID_SIGNUP_TOKEN);
+        }
     }
 }

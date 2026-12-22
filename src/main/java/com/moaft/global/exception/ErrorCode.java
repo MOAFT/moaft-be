@@ -30,6 +30,14 @@ public enum ErrorCode {
     INVALID_GOOGLE_TOKEN(HttpStatus.UNAUTHORIZED, "A013", "유효하지 않은 구글 토큰입니다."),
     GOOGLE_SERVER_ERROR(HttpStatus.BAD_GATEWAY, "A014", "구글 서버와 통신에 실패했습니다."),
 
+    // Auth - 회원가입
+    INVALID_SIGNUP_TOKEN(HttpStatus.UNAUTHORIZED, "A015", "회원가입 정보가 유효하지 않습니다. 다시 로그인해 주세요."),
+    ALREADY_SIGNED_UP(HttpStatus.CONFLICT, "A016", "이미 가입된 계정입니다."),
+    REQUIRED_POLICY_NOT_AGREED(HttpStatus.BAD_REQUEST, "A017", "필수 약관에 동의해 주세요."),
+
+    // 회원
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "U001", "사용자를 찾을 수 없습니다."),
+    DUPLICATE_USERNAME(HttpStatus.CONFLICT, "U002", "이미 사용 중인 아이디입니다."),
     // Record
     RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "R001", "기록을 찾을 수 없습니다."),
     RECORD_ACCESS_DENIED(HttpStatus.FORBIDDEN, "R002", "접근할 수 없는 기록입니다.");

@@ -13,7 +13,7 @@ CREATE TABLE `media_asset` (
                                `thumbnail_storage_key` VARCHAR(500) NULL,
                                `upload_status`         VARCHAR(20)  NOT NULL DEFAULT 'PENDING',
                                `created_at`            DATETIME     NOT NULL,
-                               `uploaded_by_user_id`   BIGINT       NOT NULL,
+                               `uploaded_by_user_id`   BIGINT       NULL,
                                PRIMARY KEY (`id`),
                                UNIQUE KEY `UK_media_asset_storage_key` (`storage_key`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
@@ -240,7 +240,7 @@ ALTER TABLE `users`
 
 ALTER TABLE `media_asset`
     ADD CONSTRAINT `FK_media_asset_user` FOREIGN KEY (`uploaded_by_user_id`)
-        REFERENCES `users` (`id`) ON DELETE CASCADE;
+        REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 ALTER TABLE `user_external_link`
     ADD CONSTRAINT `FK_user_external_link_user` FOREIGN KEY (`user_id`)

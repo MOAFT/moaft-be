@@ -33,4 +33,14 @@ public class PolicyDocument {
 
     @Column(nullable = false, columnDefinition = "TINYINT(1)")
     private Boolean isRequired = true;
+
+    public static PolicyDocument create(PolicyDocumentType documentType, String title, String version, String content, Boolean isRequired){
+        PolicyDocument policy = new PolicyDocument();
+        policy.documentType = documentType;
+        policy.title = title;
+        policy.version = version;
+        policy.content = content;
+        policy.isRequired = isRequired;
+        return policy;
+    }
 }

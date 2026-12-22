@@ -37,7 +37,7 @@ public class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        user = mock(User.class); // User는 생성자가 막혀 있음(테스스용 생성)
+        user = mock(User.class); // User는 생성자가 막혀 있음(테스트용 생성)
     }
 
     private void assertErrorCode(Runnable action, ErrorCode expected) {
@@ -100,7 +100,7 @@ public class AuthServiceTest {
             verifyNoInteractions(refreshTokenRepository);
         }
         @Test
-        @DisplayName("DB에 없는 토큰(이미 사용된 경우")
+        @DisplayName("DB에 없는 토큰(이미 사용된 경우)")
         void notInDb() {
             when(jwtProvider.getUserIdFromRefreshToken(OLD_TOKEN)).thenReturn(1L);
             when(refreshTokenRepository.findByToken(OLD_TOKEN)).thenReturn(Optional.empty());

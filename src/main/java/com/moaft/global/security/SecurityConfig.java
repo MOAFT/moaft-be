@@ -3,6 +3,11 @@ package com.moaft.global.security;
 import com.moaft.global.security.jwt.JwtAuthenticationEntryPoint;
 import com.moaft.global.security.jwt.JwtAuthenticationFilter;
 import com.moaft.global.security.jwt.JwtProvider;
+import com.moaft.global.security.oauth.CookieAuthorizationRequestRepository;
+import com.moaft.global.security.oauth.OAuthAuthorizationRequestResolver;
+import com.moaft.global.security.oauth.OAuthLoginFailureHandler;
+import com.moaft.global.security.oauth.OAuthLoginSuccessHandler;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -28,6 +33,11 @@ public class SecurityConfig {
 
     private final JwtProvider jwtProvider;
 
+    private final ClientRegistrationRepository clientRegistrationRepository;
+    private final CookieAuthorizationRequestRepository cookieAuthorizationRequestRepository;
+    private final OAuthLoginSuccessHandler oAuthLoginSuccessHandler;
+    private final OAuthLoginFailureHandler oAuthLoginFailureHandler;
+
     @Value("${app.fe-url}")
     private String feUrl;
 
@@ -47,6 +57,15 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/records", "/api/v1/records/*").permitAll()
                         .anyRequest().authenticated())
+                .oauth2Login(oauth -> oauth
+                        .authorizationEndpoint(endpoint -> endpoint
+                                .authorizationRequestRepository(cookieAuthorizationRequestRepository)
+                                .authorizationRequestResolver(
+                                        new OAuthAuthorizationRequestResolver(clientRegistrationRepository)))
+                        .redirectionEndpoint(endpoint -> endpoint
+                                .baseUri("/auth/*/callback"))
+                        .successHandler(oAuthLoginSuccessHandler)
+                        .failureHandler(oAuthLoginFailureHandler))
                 .addFilterBefore(new JwtAuthenticationFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
