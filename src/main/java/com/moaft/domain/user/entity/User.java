@@ -1,7 +1,7 @@
 package com.moaft.domain.user.entity;
 
-import com.moaft.domain.record.entity.MediaAsset;
 import com.moaft.global.common.BaseEntity;
+import com.moaft.domain.material.entity.MediaAsset;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;

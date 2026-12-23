@@ -1,5 +1,10 @@
-package com.moaft.domain.record.entity;
+package com.moaft.domain.material.entity;
 
+import com.moaft.domain.material.enums.MaterialRole;
+import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.record.entity.ProductionStep;
+import com.moaft.domain.record.entity.Record;
+import com.moaft.domain.record.entity.VariationItem;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -47,4 +52,20 @@ public class RecordMaterial {
 
     @Column(nullable = false)
     private Integer displayOrder = 0;
+
+    // 기록에 연결되는 자료 하나를 만든다.
+    // 파일이면 mediaAsset, 텍스트면 textContent, 링크면 externalUrl에만 값이 들어간다.
+    public static RecordMaterial create(Record record, MediaAsset mediaAsset, MaterialType materialType,
+                                        MaterialRole materialRole, String textContent, String externalUrl,
+                                        int displayOrder) {
+        RecordMaterial recordMaterial = new RecordMaterial();
+        recordMaterial.record = record;
+        recordMaterial.mediaAsset = mediaAsset;
+        recordMaterial.materialType = materialType;
+        recordMaterial.materialRole = materialRole;
+        recordMaterial.textContent = textContent;
+        recordMaterial.externalUrl = externalUrl;
+        recordMaterial.displayOrder = displayOrder;
+        return recordMaterial;
+    }
 }

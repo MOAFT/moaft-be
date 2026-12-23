@@ -1,5 +1,8 @@
-package com.moaft.domain.record.entity;
+package com.moaft.domain.material.entity;
 
+import com.moaft.domain.material.enums.UploadStatus;
+import com.moaft.domain.material.enums.MediaType;
+import com.moaft.global.exception.BusinessException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -32,6 +35,10 @@ public class MediaAsset {
     @Column(nullable = false, length = 255)
     private String originalFileName;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private UploadStatus uploadStatus;
+
     @Column(nullable = false, length = 100)
     private String mimeType;
 
@@ -53,4 +60,15 @@ public class MediaAsset {
     @JoinColumn(name = "uploaded_by_user_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
     private User uploadedBy;
+
+    @Column
+    private LocalDateTime uploadedAt;
+
+    public void completeUpload(LocalDateTime now) {
+        if (this.uploadStatus == UploadStatus.UPLOADED) {
+            return; // 멱등 처리
+        }
+        this.uploadStatus = UploadStatus.UPLOADED;
+        this.uploadedAt = now;
+    }
 }
