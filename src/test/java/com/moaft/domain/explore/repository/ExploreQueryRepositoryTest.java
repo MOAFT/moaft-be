@@ -48,6 +48,15 @@ class ExploreQueryRepositoryTest {
     }
 
     @Test
+    void findsRecordOnceWhenMultipleVariationItemsUseTheSameTool() {
+        var request = new PublicRecordSearchRequest(" variationTOOL ", null, null, null, 0, 1);
+        var page = repository.searchPublicRecords(request);
+
+        assertThat(page.getTotalElements()).isOne();
+        assertThat(page.getContent()).extracting(PublicRecordRow::recordId).containsExactly(252L);
+    }
+
+    @Test
     void combinesTagSearchWithResultFilter() {
         assertThat(repository.searchPublicRecords(new PublicRecordSearchRequest(
                 "스케치", null, null, null, null, null)).getTotalElements()).isOne();

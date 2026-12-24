@@ -14,7 +14,8 @@ VALUES (251, 251, '탐색 캐릭터', NULL, 'PRODUCTION', 'IMAGE', 251, TRUE, 'P
 INSERT INTO saved_record (user_id, record_id, saved_at) VALUES (251, 251, NOW()), (252, 251, NOW()), (252, 255, NOW());
 INSERT INTO tag (id, name) VALUES (251, '스케치'), (252, '스케치북');
 INSERT INTO record_tag (record_id, tag_id) VALUES (251, 251), (251, 252);
-INSERT INTO tool (id, name) VALUES (251, 'ExploreTool');
+INSERT INTO tool (id, name) VALUES (251, 'ExploreTool'), (252, 'VariationTool');
+INSERT INTO variation_item (record_id, tool_id, variation_order) VALUES (252, 252, 1), (252, 252, 2);
 INSERT INTO production_step (id, record_id, step_order) VALUES (251, 251, 1), (252, 251, 2);
 INSERT INTO production_step_tool (production_step_id, tool_id) VALUES (251, 251), (252, 251);
 INSERT INTO media_asset (id, storage_key, original_file_name, mime_type, file_size, media_type, created_at)

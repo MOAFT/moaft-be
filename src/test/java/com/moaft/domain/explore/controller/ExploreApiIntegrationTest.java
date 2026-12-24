@@ -76,6 +76,20 @@ class ExploreApiIntegrationTest {
     }
 
     @Test
+    void searchesVariationToolWithResultTypeFilter() throws Exception {
+        mvc.perform(authenticatedRequest().param("keyword", "variationtool").param("result_types", "VIDEO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_elements").value(1))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].record_id").value(252))
+                .andExpect(jsonPath("$.content[0].record_type").value("VARIATION"));
+
+        mvc.perform(authenticatedRequest().param("keyword", "variationtool").param("result_types", "IMAGE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
+    }
+
+    @Test
     void returnsEmptyPageForConflictingFilters() throws Exception {
         mvc.perform(authenticatedRequest().param("result_types", "VIDEO").param("category_ids", "251"))
                 .andExpect(status().isOk())

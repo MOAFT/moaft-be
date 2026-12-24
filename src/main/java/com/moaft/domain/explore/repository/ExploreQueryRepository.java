@@ -31,6 +31,7 @@ import static com.moaft.domain.record.entity.QRecord.record;
 import static com.moaft.domain.record.entity.QRecordMaterial.recordMaterial;
 import static com.moaft.domain.record.entity.QRecordTag.recordTag;
 import static com.moaft.domain.record.entity.QSavedRecord.savedRecord;
+import static com.moaft.domain.record.entity.QVariationItem.variationItem;
 import static com.moaft.domain.user.entity.QUser.user;
 
 @Repository
@@ -89,11 +90,15 @@ public class ExploreQueryRepository {
             String keyword = request.keyword().strip();
             var tagMatches = JPAExpressions.selectOne().from(recordTag)
                     .where(recordTag.record.eq(record), recordTag.tag.name.containsIgnoreCase(keyword)).exists();
-            var toolMatches = JPAExpressions.selectOne().from(productionStepTool)
+            var productionToolMatches = JPAExpressions.selectOne().from(productionStepTool)
                     .where(productionStepTool.productionStep.record.eq(record),
                             productionStepTool.tool.name.containsIgnoreCase(keyword)).exists();
+            var variationToolMatches = JPAExpressions.selectOne().from(variationItem)
+                    .where(variationItem.record.eq(record),
+                            variationItem.tool.name.containsIgnoreCase(keyword)).exists();
             conditions.and(record.title.containsIgnoreCase(keyword)
-                    .or(record.description.containsIgnoreCase(keyword)).or(tagMatches).or(toolMatches));
+                    .or(record.description.containsIgnoreCase(keyword))
+                    .or(tagMatches).or(productionToolMatches).or(variationToolMatches));
         }
         return conditions;
     }
