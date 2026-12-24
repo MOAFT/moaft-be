@@ -1,0 +1,148 @@
+package com.moaft.domain.explore.repository;
+
+import com.moaft.domain.explore.dto.PublicRecordSearchRequest;
+import com.moaft.domain.explore.dto.RecordSortType;
+import com.moaft.domain.record.entity.MaterialRole;
+import com.moaft.domain.record.entity.MediaType;
+import com.moaft.domain.record.entity.QMediaAsset;
+import com.moaft.domain.record.entity.RecordStatus;
+import com.querydsl.core.BooleanBuilder;
+import com.querydsl.core.Tuple;
+import com.querydsl.core.types.OrderSpecifier;
+import com.querydsl.core.types.dsl.Expressions;
+import com.querydsl.core.types.dsl.NumberExpression;
+import com.querydsl.jpa.JPAExpressions;
+import com.querydsl.jpa.impl.JPAQueryFactory;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.support.PageableExecutionUtils;
+import org.springframework.stereotype.Repository;
+import org.springframework.util.StringUtils;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static com.moaft.domain.record.entity.QCategory.category;
+import static com.moaft.domain.record.entity.QProductionStepTool.productionStepTool;
+import static com.moaft.domain.record.entity.QRecord.record;
+import static com.moaft.domain.record.entity.QRecordMaterial.recordMaterial;
+import static com.moaft.domain.record.entity.QRecordTag.recordTag;
+import static com.moaft.domain.record.entity.QSavedRecord.savedRecord;
+import static com.moaft.domain.record.entity.QVariationItem.variationItem;
+import static com.moaft.domain.user.entity.QUser.user;
+
+@Repository
+@RequiredArgsConstructor
+public class ExploreQueryRepository {
+
+    private final JPAQueryFactory queryFactory;
+
+    public Page<PublicRecordRow> searchPublicRecords(PublicRecordSearchRequest request) {
+        var pageable = PageRequest.of(request.page(), request.size());
+        var conditions = searchConditions(request);
+        var profile = new QMediaAsset("profile");
+        var savedCount = Expressions.numberTemplate(Long.class, "{0}",
+                JPAExpressions.select(savedRecord.id.count()).from(savedRecord)
+                        .where(savedRecord.record.eq(record)));
+
+        List<Tuple> rows = queryFactory
+                .select(record.id, record.title, record.description, record.recordType, record.resultType,
+                        category.id, category.name, user.id, user.nickname, profile.storageKey,
+                        savedCount, record.createdAt)
+                .from(record)
+                .join(record.user, user)
+                .leftJoin(record.category, category)
+                .leftJoin(user.profileImage, profile)
+                .where(conditions)
+                .orderBy(primaryOrder(request.sort(), savedCount), record.id.desc())
+                .offset(pageable.getOffset())
+                .limit(pageable.getPageSize())
+                .fetch();
+
+        List<Long> ids = rows.stream().map(row -> row.get(record.id)).toList();
+        var tags = findTags(ids);
+        var thumbnails = findThumbnails(ids);
+        var content = rows.stream().map(row -> {
+            Long id = row.get(record.id);
+            return new PublicRecordRow(id, row.get(record.title), row.get(record.description),
+                    row.get(record.recordType), row.get(record.resultType), row.get(category.id),
+                    row.get(category.name), thumbnails.get(id), row.get(user.id), row.get(user.nickname),
+                    row.get(profile.storageKey), tags.getOrDefault(id, List.of()),
+                    row.get(savedCount), row.get(record.createdAt));
+        }).toList();
+
+        return PageableExecutionUtils.getPage(content, pageable, () ->
+                queryFactory.select(record.id.count()).from(record).where(conditions).fetchOne());
+    }
+
+    private BooleanBuilder searchConditions(PublicRecordSearchRequest request) {
+        var conditions = new BooleanBuilder(record.isPublic.isTrue().and(record.status.eq(RecordStatus.PUBLISHED)));
+        if (!request.resultTypes().isEmpty()) {
+            conditions.and(record.resultType.in(request.resultTypes()));
+        }
+        if (!request.categoryIds().isEmpty()) {
+            conditions.and(record.category.id.in(request.categoryIds()));
+        }
+        if (StringUtils.hasText(request.keyword())) {
+            String keyword = request.keyword().strip();
+            var tagMatches = JPAExpressions.selectOne().from(recordTag)
+                    .where(recordTag.record.eq(record), recordTag.tag.name.containsIgnoreCase(keyword)).exists();
+            var productionToolMatches = JPAExpressions.selectOne().from(productionStepTool)
+                    .where(productionStepTool.productionStep.record.eq(record),
+                            productionStepTool.tool.name.containsIgnoreCase(keyword)).exists();
+            var variationToolMatches = JPAExpressions.selectOne().from(variationItem)
+                    .where(variationItem.record.eq(record),
+                            variationItem.tool.name.containsIgnoreCase(keyword)).exists();
+            conditions.and(record.title.containsIgnoreCase(keyword)
+                    .or(record.description.containsIgnoreCase(keyword))
+                    .or(tagMatches).or(productionToolMatches).or(variationToolMatches));
+        }
+        return conditions;
+    }
+
+    private OrderSpecifier<?> primaryOrder(RecordSortType sort, NumberExpression<Long> savedCount) {
+        return switch (sort) {
+            case LATEST -> record.createdAt.desc();
+            case MOST_SAVED -> savedCount.desc();
+            // 인기 산식 확정 전까지 조회수와 저장 수를 동일 가중치로 합산한다.
+            case POPULAR -> savedCount.add(record.viewCount).desc();
+        };
+    }
+
+    private Map<Long, List<String>> findTags(List<Long> ids) {
+        Map<Long, List<String>> tags = new HashMap<>();
+        if (!ids.isEmpty()) {
+            var recordId = recordTag.record.id;
+            var name = recordTag.tag.name;
+            queryFactory.select(recordId, name).from(recordTag)
+                    .where(recordId.in(ids)).orderBy(recordTag.tag.id.asc()).fetch()
+                    .forEach(row -> tags.computeIfAbsent(row.get(recordId), key -> new ArrayList<>())
+                            .add(row.get(name)));
+        }
+        return tags;
+    }
+
+    private Map<Long, String> findThumbnails(List<Long> ids) {
+        Map<Long, String> thumbnails = new HashMap<>();
+        if (ids.isEmpty()) {
+            return thumbnails;
+        }
+        var asset = new QMediaAsset("asset");
+        var recordId = recordMaterial.record.id;
+        var rows = queryFactory.select(recordId, asset.thumbnailStorageKey, asset.storageKey)
+                .from(recordMaterial).join(recordMaterial.mediaAsset, asset)
+                .where(recordId.in(ids),
+                        recordMaterial.materialRole.in(MaterialRole.FINAL_OUTPUT, MaterialRole.VARIATION_OUTPUT),
+                        asset.thumbnailStorageKey.isNotNull().or(asset.mediaType.eq(MediaType.IMAGE)))
+                .orderBy(recordMaterial.displayOrder.asc(), recordMaterial.id.asc())
+                .fetch();
+        for (Tuple row : rows) {
+            String key = row.get(asset.thumbnailStorageKey);
+            thumbnails.putIfAbsent(row.get(recordId), key != null ? key : row.get(asset.storageKey));
+        }
+        return thumbnails;
+    }
+}
