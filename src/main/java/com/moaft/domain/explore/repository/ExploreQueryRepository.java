@@ -18,7 +18,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.support.PageableExecutionUtils;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
@@ -36,7 +35,6 @@ import static com.moaft.domain.user.entity.QUser.user;
 
 @Repository
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class ExploreQueryRepository {
 
     private final JPAQueryFactory queryFactory;

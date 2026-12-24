@@ -1,20 +1,22 @@
 package com.moaft.domain.explore.dto;
 
 import com.moaft.domain.record.entity.ResultType;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.BindParam;
 
 import java.util.List;
 
 public record PublicRecordSearchRequest(
-        String keyword,
-        @BindParam("result_types") List<@NotNull ResultType> resultTypes,
-        @BindParam("category_ids") List<@NotNull @Positive Long> categoryIds,
+        @Size(max = 100) String keyword,
+        @BindParam("result_types") @Size(max = 5) List<@NotNull ResultType> resultTypes,
+        @BindParam("category_ids") @Size(max = 100) List<@NotNull @Positive Long> categoryIds,
         RecordSortType sort,
         @PositiveOrZero Integer page,
-        @Positive Integer size
+        @Positive @Max(100) Integer size
 ) {
     public PublicRecordSearchRequest {
         resultTypes = resultTypes == null ? List.of() : resultTypes;
