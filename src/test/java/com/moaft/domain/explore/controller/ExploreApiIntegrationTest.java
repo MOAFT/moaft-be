@@ -1,39 +1,29 @@
 package com.moaft.domain.explore.controller;
 
+import com.moaft.domain.explore.ExploreDatabaseTest;
 import com.moaft.global.security.jwt.JwtProvider;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
-        "spring.datasource.url=${EXPLORE_TEST_DB_URL}",
-        "spring.datasource.username=${EXPLORE_TEST_DB_USERNAME}",
-        "spring.datasource.password=${EXPLORE_TEST_DB_PASSWORD}",
-        "spring.jpa.hibernate.ddl-auto=none",
         "spring.ai.google.genai.api-key=unused",
         "jwt.secret=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=",
         "media.base-url=https://cdn.example.com"
 })
-@ActiveProfiles("test")
 @AutoConfigureMockMvc
-@EnabledIfEnvironmentVariable(named = "EXPLORE_TEST_DB_URL",
-        matches = "jdbc:mysql://(?:localhost|127[.]0[.]0[.]1):[0-9]+/moaft_explore_test(?:[?].*)?")
-@Transactional
-@Sql("/explore/public-records.sql")
+@ExploreDatabaseTest
 class ExploreApiIntegrationTest {
 
     private static final String PATH = "/api/v1/explore/records";
@@ -50,8 +40,8 @@ class ExploreApiIntegrationTest {
         mvc.perform(authenticatedRequest().param("size", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page").value(0))
-                .andExpect(jsonPath("$.total_elements").value(2))
-                .andExpect(jsonPath("$.total_pages").value(2))
+                .andExpect(jsonPath("$.total_elements").value(3))
+                .andExpect(jsonPath("$.total_pages").value(3))
                 .andExpect(jsonPath("$.content[0].record_id").value(252))
                 .andExpect(jsonPath("$.content[0].saved_count").value(0));
 
@@ -75,13 +65,14 @@ class ExploreApiIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"POPULAR", "MOST_SAVED"})
-    void sortsMatchesFromTitleAndDescription(String sort) throws Exception {
+    @CsvSource({"POPULAR,255,251,252", "MOST_SAVED,251,255,252"})
+    void sortsMatchesFromTitleAndDescription(String sort, int first, int second, int third) throws Exception {
         mvc.perform(authenticatedRequest().param("keyword", "탐색").param("sort", sort))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total_elements").value(2))
-                .andExpect(jsonPath("$.content[0].record_id").value(251))
-                .andExpect(jsonPath("$.content[1].record_id").value(252));
+                .andExpect(jsonPath("$.total_elements").value(3))
+                .andExpect(jsonPath("$.content[0].record_id").value(first))
+                .andExpect(jsonPath("$.content[1].record_id").value(second))
+                .andExpect(jsonPath("$.content[2].record_id").value(third));
     }
 
     @Test

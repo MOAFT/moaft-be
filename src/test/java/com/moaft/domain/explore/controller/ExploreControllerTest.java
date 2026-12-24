@@ -25,6 +25,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.stream.LongStream;
 
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -77,8 +78,36 @@ class ExploreControllerTest {
                 .andExpect(jsonPath("$.total_elements").value(8));
     }
 
+    @Test
+    void acceptsUpperBounds() throws Exception {
+        when(jwtProvider.getUserIdFromAccessToken("valid")).thenReturn(1L);
+        var ids = LongStream.rangeClosed(1, 100).boxed().toList();
+        var request = new PublicRecordSearchRequest("가".repeat(100), List.of(ResultType.values()),
+                ids, RecordSortType.LATEST, 0, 100);
+        when(exploreService.searchPublicRecords(request)).thenReturn(new PageResponse<>(List.of(), 0, 100, 0, 0));
+
+        mvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+                        .param("keyword", request.keyword()).param("size", "100")
+                        .param("category_ids", ids.stream().map(String::valueOf).toArray(String[]::new))
+                        .param("result_types", "IMAGE,VIDEO,TEXT,LINK,FILE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100));
+    }
+
+    @Test
+    void rejectsOversizedKeywordAndCategoryList() throws Exception {
+        when(jwtProvider.getUserIdFromAccessToken("valid")).thenReturn(1L);
+        mvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, "Bearer valid").param("keyword", "가".repeat(101)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("C001"));
+        mvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+                        .param("category_ids", "1,".repeat(100) + "1"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("C001"));
+        verifyNoInteractions(exploreService);
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"page=-1", "size=0", "sort=INVALID", "result_types=INVALID", "category_ids=0"})
+    @ValueSource(strings = {"page=-1", "size=0", "size=101", "sort=INVALID", "result_types=INVALID",
+            "category_ids=0", "result_types=IMAGE,VIDEO,TEXT,LINK,FILE,IMAGE"})
     void rejectsInvalidInput(String query) throws Exception {
         when(jwtProvider.getUserIdFromAccessToken("valid")).thenReturn(1L);
 
