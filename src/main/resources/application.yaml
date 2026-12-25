@@ -4,3 +4,6 @@ spring:
 
   jackson:
     property-naming-strategy: SNAKE_CASE
+
+media:
+  base-url: ${MEDIA_BASE_URL:}
