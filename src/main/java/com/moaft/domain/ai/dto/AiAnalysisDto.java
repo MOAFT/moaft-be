@@ -5,6 +5,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.record.enums.RecordType;
+
 import java.util.List;
 
 public class AiAnalysisDto {
