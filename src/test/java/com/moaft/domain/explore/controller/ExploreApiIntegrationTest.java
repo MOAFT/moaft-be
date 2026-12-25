@@ -36,6 +36,22 @@ class ExploreApiIntegrationTest {
     }
 
     @Test
+    void returnsAggregatedPopularCreatorsWithDefaultPagination() throws Exception {
+        mvc.perform(get("/api/v1/explore/popular-creators")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.createAccessToken(252L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.total_elements").value(1))
+                .andExpect(jsonPath("$.total_pages").value(1))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].user_id").value(251))
+                .andExpect(jsonPath("$.content[0].nickname").value("maker"))
+                .andExpect(jsonPath("$.content[0].profile_image_url").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.content[0].total_saved_count").value(3));
+    }
+
+    @Test
     void pagesOnlyPublishedPublicRecordsInLatestOrder() throws Exception {
         mvc.perform(authenticatedRequest().param("size", "1"))
                 .andExpect(status().isOk())

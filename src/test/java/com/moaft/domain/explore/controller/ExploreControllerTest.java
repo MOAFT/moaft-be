@@ -1,5 +1,6 @@
 package com.moaft.domain.explore.controller;
 
+import com.moaft.domain.explore.dto.PopularCreatorListRequest;
 import com.moaft.domain.explore.dto.PublicRecordSearchRequest;
 import com.moaft.domain.explore.dto.RecordSortType;
 import com.moaft.domain.explore.service.ExploreService;
@@ -39,6 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ExploreControllerTest {
 
     private static final String PATH = "/api/v1/explore/records";
+    private static final String CREATORS_PATH = "/api/v1/explore/popular-creators";
 
     @Autowired MockMvc mvc;
     @MockitoBean ExploreService exploreService;
@@ -47,6 +49,39 @@ class ExploreControllerTest {
     @MockitoBean CookieAuthorizationRequestRepository cookieAuthorizationRequestRepository;
     @MockitoBean OAuthLoginSuccessHandler loginSuccessHandler;
     @MockitoBean OAuthLoginFailureHandler loginFailureHandler;
+
+    @Test
+    void forwardsCreatorPaginationAndReturnsEmptyPage() throws Exception {
+        when(jwtProvider.getUserIdFromAccessToken("valid")).thenReturn(1L);
+        when(exploreService.getPopularCreators(new PopularCreatorListRequest(2, 5)))
+                .thenReturn(new PageResponse<>(List.of(), 2, 5, 8, 2));
+
+        mvc.perform(get(CREATORS_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+                        .param("page", "2").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.size").value(5))
+                .andExpect(jsonPath("$.total_elements").value(8));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"page=-1", "size=0", "size=101", "page=invalid"})
+    void rejectsInvalidCreatorPagination(String query) throws Exception {
+        when(jwtProvider.getUserIdFromAccessToken("valid")).thenReturn(1L);
+        mvc.perform(get(CREATORS_PATH + "?" + query).header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("C001"));
+        verifyNoInteractions(exploreService);
+    }
+
+    @Test
+    void requiresLoginForPopularCreators() throws Exception {
+        mvc.perform(get(CREATORS_PATH))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("A001"));
+        verifyNoInteractions(exploreService);
+    }
 
     @Test
     void returnsDefaultPage() throws Exception {

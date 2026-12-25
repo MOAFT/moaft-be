@@ -1,5 +1,7 @@
 package com.moaft.domain.explore.controller;
 
+import com.moaft.domain.explore.dto.PopularCreatorListRequest;
+import com.moaft.domain.explore.dto.PopularCreatorResponse;
 import com.moaft.domain.explore.dto.PublicRecordSearchRequest;
 import com.moaft.domain.explore.dto.RecordSummaryResponse;
 import com.moaft.domain.explore.service.ExploreService;
@@ -23,5 +25,12 @@ public class ExploreController {
             @Valid @ModelAttribute PublicRecordSearchRequest request
     ) {
         return exploreService.searchPublicRecords(request);
+    }
+
+    @GetMapping("/popular-creators")
+    public PageResponse<PopularCreatorResponse> getPopularCreators(
+            @Valid @ModelAttribute PopularCreatorListRequest request
+    ) {
+        return exploreService.getPopularCreators(request);
     }
 }
