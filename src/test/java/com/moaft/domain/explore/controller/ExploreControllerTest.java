@@ -15,6 +15,7 @@ import com.moaft.global.security.oauth.OAuthLoginFailureHandler;
 import com.moaft.global.security.oauth.OAuthLoginSuccessHandler;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -50,19 +51,25 @@ class ExploreControllerTest {
     @MockitoBean OAuthLoginSuccessHandler loginSuccessHandler;
     @MockitoBean OAuthLoginFailureHandler loginFailureHandler;
 
-    @Test
-    void forwardsCreatorPaginationAndReturnsEmptyPage() throws Exception {
+    @ParameterizedTest
+    @CsvSource({
+            "'', 0, 10",
+            "?page=2, 2, 10",
+            "?size=100, 0, 100",
+            "?page=0&size=1, 0, 1",
+            "?page=2&size=5, 2, 5"
+    })
+    void bindsCreatorPaginationAndDefaultsMissingValues(String query, int page, int size) throws Exception {
         when(jwtProvider.getUserIdFromAccessToken("valid")).thenReturn(1L);
-        when(exploreService.getPopularCreators(new PopularCreatorListRequest(2, 5)))
-                .thenReturn(new PageResponse<>(List.of(), 2, 5, 8, 2));
+        when(exploreService.getPopularCreators(new PopularCreatorListRequest(page, size)))
+                .thenReturn(new PageResponse<>(List.of(), page, size, 0, 0));
 
-        mvc.perform(get(CREATORS_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer valid")
-                        .param("page", "2").param("size", "5"))
+        mvc.perform(get(CREATORS_PATH + query).header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isEmpty())
-                .andExpect(jsonPath("$.page").value(2))
-                .andExpect(jsonPath("$.size").value(5))
-                .andExpect(jsonPath("$.total_elements").value(8));
+                .andExpect(jsonPath("$.page").value(page))
+                .andExpect(jsonPath("$.size").value(size))
+                .andExpect(jsonPath("$.total_elements").value(0));
     }
 
     @ParameterizedTest
