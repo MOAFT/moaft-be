@@ -99,4 +99,10 @@ public class MediaAsset {
     private static String getExtension(String mimeType) {
         return "." + mimeType.substring(mimeType.lastIndexOf('/') + 1);
     }
+
+    public void completeUpload(String thumbnailStorageKey) {
+        this.uploadStatus = UploadStatus.UPLOADED;
+        this.thumbnailStorageKey  = thumbnailStorageKey;
+        this.uploadedAt = LocalDateTime.now();
+    }
 }
