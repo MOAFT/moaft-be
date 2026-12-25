@@ -1,6 +1,7 @@
 package com.moaft.domain.explore.repository;
 
 import com.moaft.domain.explore.ExploreDatabaseTest;
+import com.moaft.domain.explore.dto.PopularCreatorListRequest;
 import com.moaft.domain.explore.dto.PublicRecordSearchRequest;
 import com.moaft.domain.explore.dto.RecordSortType;
 import com.moaft.domain.record.entity.ResultType;
@@ -10,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 
@@ -23,6 +25,58 @@ class ExploreQueryRepositoryTest {
 
     @Autowired
     ExploreQueryRepository repository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Test
+    void countsOnlySavesOnPublishedPublicRecordsAcrossMultipleRecords() {
+        jdbc.update("update users set profile_image_asset_id = 251 where id = 251");
+        jdbc.update("""
+                insert into saved_record (user_id, record_id, saved_at)
+                values (252, 253, now()), (252, 254, now()), (251, null, now())
+                """);
+
+        var page = repository.findPopularCreators(new PopularCreatorListRequest(0, 1));
+
+        assertThat(page.getTotalElements()).isOne();
+        assertThat(page.getContent()).containsExactly(new PopularCreatorRow(251L, "maker", "images/card.png", 3));
+    }
+
+    @Test
+    void ranksBySavesThenUserIdAcrossPages() {
+        jdbc.update("""
+                insert into users (id, username, nickname, social_provider, oauth_id, created_at, updated_at)
+                values (253, 'exp28c', 'third', 'GOOGLE', 'exp28c', now(), now())
+                """);
+        jdbc.update("update record set user_id = 252 where id = 252");
+        jdbc.update("update record set user_id = 253 where id = 255");
+        jdbc.update("""
+                insert into saved_record (user_id, record_id, saved_at)
+                values (251, 252, now()), (252, 252, now()), (253, 252, now()), (253, 255, now())
+                """);
+
+        var first = repository.findPopularCreators(new PopularCreatorListRequest(0, 2));
+        var second = repository.findPopularCreators(new PopularCreatorListRequest(1, 2));
+
+        assertThat(first.getTotalElements()).isEqualTo(3);
+        assertThat(first.getTotalPages()).isEqualTo(2);
+        assertThat(first.getContent()).containsExactly(
+                new PopularCreatorRow(252L, "reader", null, 3),
+                new PopularCreatorRow(251L, "maker", null, 2));
+        assertThat(second.getContent()).containsExactly(new PopularCreatorRow(253L, "third", null, 2));
+    }
+
+    @Test
+    void excludesPrivateProfilesAndCreatorsWithoutSaves() {
+        jdbc.update("update users set is_profile_public = false where id = 251");
+        jdbc.update("update record set user_id = 252 where id = 252");
+
+        var page = repository.findPopularCreators(new PopularCreatorListRequest(0, 10));
+
+        assertThat(page.getContent()).isEmpty();
+        assertThat(page.getTotalElements()).isZero();
+    }
 
     @Test
     void pagesOnlyPublicPublishedRecordsWithoutDuplicatingMatches() {
