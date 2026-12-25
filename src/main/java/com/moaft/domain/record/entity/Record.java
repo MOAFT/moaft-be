@@ -5,7 +5,6 @@ import com.moaft.domain.record.dto.RecordDto;
 import com.moaft.domain.record.enums.Category;
 import com.moaft.domain.record.enums.RecordStatus;
 import com.moaft.domain.record.enums.RecordType;
-import com.moaft.domain.record.enums.ResultType;
 import com.moaft.domain.user.entity.User;
 import com.moaft.global.common.BaseEntity;
 import jakarta.persistence.*;
@@ -70,10 +69,11 @@ public class Record extends BaseEntity {
 
     // 첫 입력 화면의 값으로 임시저장(DRAFT) 기록을 만든다.
     // 공개 여부·복제 허용·상태·조회수는 필드 기본값(비공개, 복제 비허용, DRAFT, 0)을 따른다.
-    public static Record createProductionDraftRecord(User user, RecordDto.CreateProductionRequestDto request) {
+
+    public static Record createDraftRecord(User user, RecordType recordType, RecordDto.CreateRequest request) {
         Record record = new Record();
         record.user = user;
-        record.recordType = RecordType.PRODUCTION;
+        record.recordType = recordType;
         record.title = request.title();
         record.resultType = request.resultType();
         record.shareKey = UUID.randomUUID().toString();

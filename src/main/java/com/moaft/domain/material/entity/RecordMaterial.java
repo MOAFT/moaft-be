@@ -2,18 +2,15 @@ package com.moaft.domain.material.entity;
 
 import com.moaft.domain.material.enums.MaterialRole;
 import com.moaft.domain.material.enums.MaterialType;
-import com.moaft.domain.record.dto.RecordDto;
 import com.moaft.domain.record.entity.ProductionStep;
 import com.moaft.domain.record.entity.Record;
 import com.moaft.domain.record.entity.VariationItem;
-import com.moaft.domain.record.service.RecordService;
 import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
 @Table(name = "record_material")
 @Getter
-@RequiredArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class RecordMaterial {
 

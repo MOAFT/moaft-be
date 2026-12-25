@@ -2,6 +2,7 @@ package com.moaft.domain.record.entity;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -31,4 +32,10 @@ public class VariationItem {
 
     @Column(nullable = false)
     private Integer variationOrder = 0;
+
+    @Builder
+    private VariationItem(Record record, int variationOrder) {
+        this.record = record;
+        this.variationOrder = variationOrder;
+    }
 }
