@@ -1,0 +1,27 @@
+package com.moaft.domain.material.controller;
+
+import com.moaft.domain.material.dto.MediaAssetDto;
+import com.moaft.domain.material.service.MediaAssetService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RequiredArgsConstructor
+@RequestMapping("/media-assets")
+@RestController
+public class MediaAssetController {
+    private final MediaAssetService mediaAssetService;
+    @PostMapping
+    public ResponseEntity<MediaAssetDto.IssueUploadUrlResponseDto> issueUploadUrl(
+            @AuthenticationPrincipal Long userId,
+            @Valid @RequestBody MediaAssetDto.IssueUploadUrlRequestDto request
+    ) {
+        MediaAssetDto.IssueUploadUrlResponseDto response = mediaAssetService.issueUploadUrl(userId, request);
+        return ResponseEntity.ok(response);
+    }
+}
