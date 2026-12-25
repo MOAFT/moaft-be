@@ -2,7 +2,6 @@ package com.moaft.domain.record.dto;
 
 import com.moaft.domain.record.entity.Record;
 import com.moaft.domain.material.enums.MaterialType;
-import com.moaft.domain.record.enums.ResultType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
@@ -11,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import org.hibernate.validator.constraints.URL;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 
 public class RecordDto {
@@ -55,8 +55,47 @@ public class RecordDto {
             return finalResult.materialType().name().equals(resultType.name());
         }
     }
+    public record CreateVariationRequestDto(
+            @Size(max = 50)
+            String title,
 
+            // 시작하기·발행 시 필수. 첫 화면 임시저장에서는 비어 있을 수 있음
+            MaterialType resultType,
 
+            @Size(max = 40)
+            String aiContextSummary,
+
+            List<@NotNull @Valid MaterialRequestDto> aiInputs,
+
+            // 업로드 결과물 최대 10개 (배열 순서 = 변화 순서). 최소 2개는 시작하기·발행 시 검사
+            @Size(max = 10)
+            List<@NotNull @Valid MaterialRequestDto> variationMaterials,
+
+            // 본인이 작성한 제작 과정 기록 (소유권·유형은 서비스에서 확인)
+            List<@NotNull @Positive Long> referencedRecordIds
+    ) implements CreateRequest {
+
+        @AssertTrue(message = "모든 결과물은 결과물 유형과 같은 유형이어야 합니다.")
+        public boolean isVariationMaterialsTypeMatched() {
+            if (resultType == null || variationMaterials == null) {
+                return true;
+            }
+            return variationMaterials.stream()
+                    .filter(material -> material != null && material.materialType() != null)
+                    .allMatch(material -> material.materialType() == resultType);
+        }
+
+        @AssertTrue(message = "참조 기록은 중복될 수 없습니다.")
+        public boolean isReferencedRecordIdsUnique() {
+            return hasNoDuplicates(referencedRecordIds);
+        }
+    }
+    private static boolean hasNoDuplicates(List<?> values) {
+        if (values == null) {
+            return true;
+        }
+        return new HashSet<>(values).size() == values.size();
+    }
     /**
      * 자료 (RecordMaterial)
      * - material_role은 서버가 자료가 들어 있는 필드 위치로 정한다.
