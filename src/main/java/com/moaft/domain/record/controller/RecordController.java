@@ -28,9 +28,9 @@ public class RecordController {
     @PostMapping
     public ResponseEntity<RecordDto.CreateResponseDto> createRecord(
             @AuthenticationPrincipal Long userId,
-            @Valid @RequestBody RecordDto.CreateRequestDto request
+            @Valid @RequestBody RecordDto.CreateProductionRequestDto request
     ) {
-        RecordDto.CreateResponseDto response = recordService.createRecord(userId, request);
+        RecordDto.CreateResponseDto response = recordService.createProductionRecord(userId, request);
 
         return ResponseEntity
                 .created(URI.create("/records/" + response.recordId()))
