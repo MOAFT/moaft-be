@@ -1,5 +1,6 @@
 package com.moaft.domain.explore.controller;
 
+import com.moaft.domain.explore.dto.PopularCreatorListRequest;
 import com.moaft.domain.explore.dto.PublicRecordSearchRequest;
 import com.moaft.domain.explore.dto.RecordSortType;
 import com.moaft.domain.explore.service.ExploreService;
@@ -14,6 +15,7 @@ import com.moaft.global.security.oauth.OAuthLoginFailureHandler;
 import com.moaft.global.security.oauth.OAuthLoginSuccessHandler;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -39,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ExploreControllerTest {
 
     private static final String PATH = "/api/v1/explore/records";
+    private static final String CREATORS_PATH = "/api/v1/explore/popular-creators";
 
     @Autowired MockMvc mvc;
     @MockitoBean ExploreService exploreService;
@@ -47,6 +50,45 @@ class ExploreControllerTest {
     @MockitoBean CookieAuthorizationRequestRepository cookieAuthorizationRequestRepository;
     @MockitoBean OAuthLoginSuccessHandler loginSuccessHandler;
     @MockitoBean OAuthLoginFailureHandler loginFailureHandler;
+
+    @ParameterizedTest
+    @CsvSource({
+            "'', 0, 10",
+            "?page=2, 2, 10",
+            "?size=100, 0, 100",
+            "?page=0&size=1, 0, 1",
+            "?page=2&size=5, 2, 5"
+    })
+    void bindsCreatorPaginationAndDefaultsMissingValues(String query, int page, int size) throws Exception {
+        when(jwtProvider.getUserIdFromAccessToken("valid")).thenReturn(1L);
+        when(exploreService.getPopularCreators(new PopularCreatorListRequest(page, size)))
+                .thenReturn(new PageResponse<>(List.of(), page, size, 0, 0));
+
+        mvc.perform(get(CREATORS_PATH + query).header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page").value(page))
+                .andExpect(jsonPath("$.size").value(size))
+                .andExpect(jsonPath("$.total_elements").value(0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"page=-1", "size=0", "size=101", "page=invalid"})
+    void rejectsInvalidCreatorPagination(String query) throws Exception {
+        when(jwtProvider.getUserIdFromAccessToken("valid")).thenReturn(1L);
+        mvc.perform(get(CREATORS_PATH + "?" + query).header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("C001"));
+        verifyNoInteractions(exploreService);
+    }
+
+    @Test
+    void requiresLoginForPopularCreators() throws Exception {
+        mvc.perform(get(CREATORS_PATH))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("A001"));
+        verifyNoInteractions(exploreService);
+    }
 
     @Test
     void returnsDefaultPage() throws Exception {

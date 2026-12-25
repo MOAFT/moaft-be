@@ -1,5 +1,6 @@
 package com.moaft.domain.explore.repository;
 
+import com.moaft.domain.explore.dto.PopularCreatorListRequest;
 import com.moaft.domain.explore.dto.PublicRecordSearchRequest;
 import com.moaft.domain.explore.dto.RecordSortType;
 import com.moaft.domain.record.entity.MaterialRole;
@@ -9,6 +10,8 @@ import com.moaft.domain.record.entity.RecordStatus;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.OrderSpecifier;
+import com.querydsl.core.types.Projections;
+import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.JPAExpressions;
@@ -39,6 +42,40 @@ import static com.moaft.domain.user.entity.QUser.user;
 public class ExploreQueryRepository {
 
     private final JPAQueryFactory queryFactory;
+
+    public Page<PopularCreatorRow> findPopularCreators(PopularCreatorListRequest request) {
+        var pageable = PageRequest.of(request.page(), request.size());
+        var profile = new QMediaAsset("profile");
+        var conditions = publicPublishedRecord().and(user.isProfilePublic.isTrue());
+        var totalSavedCount = savedRecord.id.count();
+
+        // 공개 기록에 저장이 한 건 이상 남아 있는 제작자만 집계한다.
+        var content = queryFactory
+                .select(Projections.constructor(PopularCreatorRow.class,
+                        user.id, user.nickname, profile.storageKey, totalSavedCount))
+                .from(savedRecord)
+                .join(savedRecord.record, record)
+                .join(record.user, user)
+                .leftJoin(user.profileImage, profile)
+                .where(conditions)
+                .groupBy(user.id, user.nickname, profile.storageKey)
+                .orderBy(totalSavedCount.desc(), user.id.asc())
+                .offset(pageable.getOffset())
+                .limit(pageable.getPageSize())
+                .fetch();
+
+        return PageableExecutionUtils.getPage(content, pageable, () ->
+                queryFactory.select(user.id.countDistinct())
+                        .from(savedRecord)
+                        .join(savedRecord.record, record)
+                        .join(record.user, user)
+                        .where(conditions)
+                        .fetchOne());
+    }
+
+    private BooleanExpression publicPublishedRecord() {
+        return record.isPublic.isTrue().and(record.status.eq(RecordStatus.PUBLISHED));
+    }
 
     public Page<PublicRecordRow> searchPublicRecords(PublicRecordSearchRequest request) {
         var pageable = PageRequest.of(request.page(), request.size());
@@ -79,7 +116,7 @@ public class ExploreQueryRepository {
     }
 
     private BooleanBuilder searchConditions(PublicRecordSearchRequest request) {
-        var conditions = new BooleanBuilder(record.isPublic.isTrue().and(record.status.eq(RecordStatus.PUBLISHED)));
+        var conditions = new BooleanBuilder(publicPublishedRecord());
         if (!request.resultTypes().isEmpty()) {
             conditions.and(record.resultType.in(request.resultTypes()));
         }

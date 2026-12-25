@@ -1,8 +1,11 @@
 package com.moaft.domain.explore.service;
 
+import com.moaft.domain.explore.dto.PopularCreatorListRequest;
+import com.moaft.domain.explore.dto.PopularCreatorResponse;
 import com.moaft.domain.explore.dto.PublicRecordSearchRequest;
 import com.moaft.domain.explore.dto.RecordSummaryResponse;
 import com.moaft.domain.explore.repository.ExploreQueryRepository;
+import com.moaft.domain.explore.repository.PopularCreatorRow;
 import com.moaft.domain.explore.repository.PublicRecordRow;
 import com.moaft.domain.record.entity.RecordType;
 import com.moaft.domain.record.entity.ResultType;
@@ -27,6 +30,28 @@ class ExploreServiceTest {
             "캐릭터", null, null, null, 2, 12);
     private final PageRequest pageable = PageRequest.of(2, 12);
     private final LocalDateTime createdAt = LocalDateTime.of(2026, 11, 13, 14, 0);
+
+    @Test
+    void preservesCreatorRankingAndPageMetadataWhenMappingProfileImages() {
+        var query = new PopularCreatorListRequest(1, 2);
+        var rows = List.of(
+                new PopularCreatorRow(15L, "creatorA", "profiles/a b.png", 150),
+                new PopularCreatorRow(12L, "creatorB", null, 120));
+        when(repository.findPopularCreators(query)).thenReturn(new PageImpl<>(rows, PageRequest.of(1, 2), 5));
+
+        var expected = List.of(
+                new PopularCreatorResponse(15L, "creatorA", "https://cdn.example.com/assets/profiles/a%20b.png", 150),
+                new PopularCreatorResponse(12L, "creatorB", null, 120));
+        assertThat(service.getPopularCreators(query)).isEqualTo(new PageResponse<>(expected, 1, 2, 5, 3));
+    }
+
+    @Test
+    void returnsEmptyCreatorPage() {
+        var query = new PopularCreatorListRequest(0, 10);
+        when(repository.findPopularCreators(query)).thenReturn(Page.empty(PageRequest.of(0, 10)));
+
+        assertThat(service.getPopularCreators(query)).isEqualTo(new PageResponse<>(List.of(), 0, 10, 0, 0));
+    }
 
     @Test
     void mapsSummaryAndPreservesPageMetadata() {

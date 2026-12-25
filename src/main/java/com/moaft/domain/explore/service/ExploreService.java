@@ -1,5 +1,7 @@
 package com.moaft.domain.explore.service;
 
+import com.moaft.domain.explore.dto.PopularCreatorListRequest;
+import com.moaft.domain.explore.dto.PopularCreatorResponse;
 import com.moaft.domain.explore.dto.PublicRecordSearchRequest;
 import com.moaft.domain.explore.dto.RecordSummaryResponse;
 import com.moaft.domain.explore.dto.RecordSummaryResponse.AuthorResponse;
@@ -28,6 +30,14 @@ public class ExploreService {
     @Transactional(readOnly = true)
     public PageResponse<RecordSummaryResponse> searchPublicRecords(PublicRecordSearchRequest request) {
         return PageResponse.from(exploreQueryRepository.searchPublicRecords(request).map(this::toSummary));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<PopularCreatorResponse> getPopularCreators(PopularCreatorListRequest request) {
+        var creators = exploreQueryRepository.findPopularCreators(request)
+                .map(row -> new PopularCreatorResponse(
+                        row.userId(), row.nickname(), mediaUrl(row.profileImageKey()), row.totalSavedCount()));
+        return PageResponse.from(creators);
     }
 
     private RecordSummaryResponse toSummary(PublicRecordRow row) {
