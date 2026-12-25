@@ -8,6 +8,9 @@ import jakarta.validation.constraints.NotNull;
 import com.moaft.domain.material.enums.MaterialType;
 import com.moaft.domain.record.enums.RecordType;
 
+import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.record.enums.RecordType;
+
 import java.util.List;
 
 public class AiAnalysisDto {
@@ -26,25 +29,25 @@ public class AiAnalysisDto {
     }
 
     public record Request(
-            @NotNull RecordType recordType,
+            RecordType recordType,
             String resultType,
             String category,
             String workSummary,
-            List<@NotNull @Valid Material> materials,
+            List<Material> materials,
             String finalResult,
-            @Valid ReferenceRecord referenceRecord
+            ReferenceRecord referenceRecord
     ) {
     }
 
     public record Material(
-            @NotNull MaterialType type,
-            @NotBlank String content
+            MaterialType type,
+            String content
     ) {
     }
 
     public record ReferenceRecord(
             String title,
-            List<@NotNull ReferenceStep> steps
+            List<ReferenceStep> steps
     ) {
     }
 
