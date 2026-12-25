@@ -25,13 +25,28 @@ public class RecordController {
      * - 첫 입력 화면의 [시작하기] 또는 기록이 아직 없을 때의 첫 임시저장에서 호출한다.
      * - 이후 저장은 기록 수정 API를 사용한다.
      */
-    @PostMapping
+    @PostMapping("/production")
     public ResponseEntity<RecordDto.CreateResponseDto> createRecord(
             @AuthenticationPrincipal Long userId,
             @Valid @RequestBody RecordDto.CreateProductionRequestDto request
     ) {
-        RecordDto.CreateResponseDto response = recordService.createProductionRecord(userId, request);
+        return created(recordService.createProductionRecord(userId, request));
+    }
 
+    /**
+     * 생성모음 기록 생성 (REC-V-01, REC-V-02)
+     * - [시작하기] 또는 첫 화면 임시저장 팝업의 [저장]에서, 기록이 아직 없을 때 한 번 호출
+     */
+    @PostMapping("/variation")
+    public ResponseEntity<RecordDto.CreateResponseDto> createVariationRecord(
+            @AuthenticationPrincipal Long userId,
+            @Valid @RequestBody RecordDto.CreateVariationRequestDto request
+    ) {
+        return created(recordService.createVariationRecord(userId, request));
+    }
+
+    // 201 Created + Location: /records/{record_id}
+    private ResponseEntity<RecordDto.CreateResponseDto> created(RecordDto.CreateResponseDto response) {
         return ResponseEntity
                 .created(URI.create("/records/" + response.recordId()))
                 .body(response);
