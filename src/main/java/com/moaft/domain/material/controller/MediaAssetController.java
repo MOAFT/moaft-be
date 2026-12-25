@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class MediaAssetController {
     private final MediaAssetService mediaAssetService;
-    @PostMapping
+    @PostMapping("/presigned-urls")
     public ResponseEntity<MediaAssetDto.IssueUploadUrlResponseDto> issueUploadUrl(
             @AuthenticationPrincipal Long userId,
             @Valid @RequestBody MediaAssetDto.IssueUploadUrlRequestDto request

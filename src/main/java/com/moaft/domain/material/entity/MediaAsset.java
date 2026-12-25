@@ -97,6 +97,6 @@ public class MediaAsset {
     }
 
     private static String getExtension(String mimeType) {
-        return mimeType.substring(mimeType.lastIndexOf('.'));
+        return "." + mimeType.substring(mimeType.lastIndexOf('/') + 1);
     }
 }
