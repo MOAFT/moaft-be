@@ -15,18 +15,8 @@ import java.util.List;
 
 public class AiAnalysisDto {
 
-    public enum RecordType {
-        PRODUCTION,
-        VARIATION
-    }
 
-    public enum MaterialType {
-        TEXT,
-        IMAGE,
-        VIDEO,
-        LINK,
-        FILE
-    }
+
 
     public record Request(
             RecordType recordType,
