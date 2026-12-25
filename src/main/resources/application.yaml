@@ -4,3 +4,9 @@ spring:
 
   jackson:
     property-naming-strategy: SNAKE_CASE
+aws:
+  s3:
+    region: ${AWS_REGION:ap-northeast-2}
+    bucket: ${S3_BUCKET:moaft-dev}
+    put-expiration: 10m
+    get-expiration: 1h
