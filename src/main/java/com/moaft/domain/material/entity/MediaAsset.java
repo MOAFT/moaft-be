@@ -1,8 +1,8 @@
 package com.moaft.domain.material.entity;
 
 import com.moaft.domain.material.dto.MediaAssetDto;
+import com.moaft.domain.material.enums.MaterialType;
 import com.moaft.domain.material.enums.UploadStatus;
-import com.moaft.domain.material.enums.MediaType;
 import com.moaft.global.exception.BusinessException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -50,7 +50,7 @@ public class MediaAsset {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20, columnDefinition = "VARCHAR(20)")
-    private MediaType mediaType;
+    private MaterialType mediaType;
 
     @Column(length = 500)
     private String thumbnailStorageKey;
@@ -81,11 +81,11 @@ public class MediaAsset {
         mediaAsset.uploadedBy = user;
         return mediaAsset;
     }
-    private static MediaType toMediaType(String mimeType){
+    private static MaterialType toMediaType(String mimeType){
         return switch (mimeType.split("/")[0]){
-            case "image" -> MediaType.IMAGE;
-            case "video" -> MediaType.VIDEO;
-            default -> MediaType.FILE;
+            case "image" -> MaterialType.IMAGE;
+            case "video" -> MaterialType.VIDEO;
+            default -> MaterialType.FILE;
         };
     }
 
