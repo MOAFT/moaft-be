@@ -55,6 +55,8 @@ public enum ErrorCode {
     MEDIA_ASSET_NOT_FOUND(HttpStatus.NOT_FOUND, "MEDIA_ASSET_NOT_FOUND", "해당 미디어 파일을 찾을 수 없습니다."),
     MEDIA_ASSET_NOT_UPLOADED(HttpStatus.BAD_REQUEST, "MEDIA_ASSET_NOT_UPLOADED", "해당 미디어 파일이 아직 업로드되지 않았습니다."),
     MEDIA_ASSET_ACCESS_DENIED(HttpStatus.FORBIDDEN, "MEDIA_ASSET_ACCESS_DENIED", "해당 미디어 파일에 접근할 수 없습니다."),
+    MEDIA_ASSET_SIZE_EXCEEDED(HttpStatus.valueOf(413), "MEDIA_ASSET_SIZE_EXCEEDED", "파일 용량 초과입니다."),
+    MEDIA_STORAGE_ERROR(HttpStatus.BAD_GATEWAY, "MEDIA_STORAGE_ERROR", "파일 저장소에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요."),
     ;
 
     private final HttpStatus status;

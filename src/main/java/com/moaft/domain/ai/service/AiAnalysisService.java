@@ -1,6 +1,7 @@
 package com.moaft.domain.ai.service;
 
 import com.moaft.domain.ai.dto.AiAnalysisDto;
+import com.moaft.domain.record.enums.RecordType;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
 import org.springframework.ai.chat.client.ChatClient;
@@ -41,7 +42,7 @@ public class AiAnalysisService {
     public AiAnalysisDto.ProductionResult analyzeProduction(
             AiAnalysisDto.Request request
     ) {
-        validateRequest(request, AiAnalysisDto.RecordType.PRODUCTION);
+        validateRequest(request, RecordType.PRODUCTION);
 
         String prompt = productionPrompt.render(
                 Map.of("analysis_input", toJson(request))
@@ -55,7 +56,7 @@ public class AiAnalysisService {
     public AiAnalysisDto.VariationResult analyzeVariation(
             AiAnalysisDto.Request request
     ) {
-        validateRequest(request, AiAnalysisDto.RecordType.VARIATION);
+        validateRequest(request, RecordType.VARIATION);
 
         String prompt = variationPrompt.render(
                 Map.of("analysis_input", toJson(request))
@@ -91,7 +92,7 @@ public class AiAnalysisService {
 
     private void validateRequest(
             AiAnalysisDto.Request request,
-            AiAnalysisDto.RecordType expectedType
+            RecordType expectedType
     ) {
         if (request == null || request.recordType() != expectedType) {
             throw new IllegalArgumentException(
