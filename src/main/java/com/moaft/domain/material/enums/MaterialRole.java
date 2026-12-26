@@ -1,4 +1,4 @@
-package com.moaft.domain.record.entity;
+package com.moaft.domain.material.enums;
 
 public enum MaterialRole {
     AI_INPUT,               // AI에 넣은 입력 자료

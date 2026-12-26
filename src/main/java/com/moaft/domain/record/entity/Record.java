@@ -1,11 +1,18 @@
 package com.moaft.domain.record.entity;
 
+import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.record.dto.RecordDto;
+import com.moaft.domain.record.enums.Category;
+import com.moaft.domain.record.enums.RecordStatus;
+import com.moaft.domain.record.enums.RecordType;
 import com.moaft.domain.user.entity.User;
 import com.moaft.global.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
+import java.util.UUID;
 
 @Entity
 @Table(name = "record")
@@ -33,10 +40,9 @@ public class Record extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(length = 20, columnDefinition = "VARCHAR(20)")
-    private ResultType resultType;
+    private MaterialType resultType;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "category_id")
+    @Enumerated(EnumType.STRING)
     private Category category;
 
     private Integer estimatedDuration;
@@ -60,4 +66,17 @@ public class Record extends BaseEntity {
 
     @Column(nullable = false)
     private Integer viewCount = 0;
+
+    // 첫 입력 화면의 값으로 임시저장(DRAFT) 기록을 만든다.
+    // 공개 여부·복제 허용·상태·조회수는 필드 기본값(비공개, 복제 비허용, DRAFT, 0)을 따른다.
+
+    public static Record createDraftRecord(User user, RecordType recordType, RecordDto.CreateRequest request) {
+        Record record = new Record();
+        record.user = user;
+        record.recordType = recordType;
+        record.title = request.title();
+        record.resultType = request.resultType();
+        record.shareKey = UUID.randomUUID().toString();
+        return record;
+    }
 }

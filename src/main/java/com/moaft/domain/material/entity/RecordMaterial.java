@@ -1,9 +1,12 @@
-package com.moaft.domain.record.entity;
+package com.moaft.domain.material.entity;
 
+import com.moaft.domain.material.enums.MaterialRole;
+import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.record.entity.ProductionStep;
+import com.moaft.domain.record.entity.Record;
+import com.moaft.domain.record.entity.VariationItem;
 import jakarta.persistence.*;
-import lombok.AccessLevel;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 @Entity
 @Table(name = "record_material")
@@ -47,4 +50,19 @@ public class RecordMaterial {
 
     @Column(nullable = false)
     private Integer displayOrder = 0;
+
+    @Builder
+    private RecordMaterial(Record record, VariationItem variationItem, MediaAsset mediaAsset,
+                           MaterialType materialType, MaterialRole materialRole,
+                           String textContent, String externalUrl, int displayOrder) {
+        this.record = record;
+        this.variationItem = variationItem;
+        this.mediaAsset = mediaAsset;
+        this.materialType = materialType;
+        this.materialRole = materialRole;
+        this.textContent = textContent;
+        this.externalUrl = externalUrl;
+        this.displayOrder = displayOrder;
+    }
+
 }

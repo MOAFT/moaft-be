@@ -4,7 +4,7 @@ import com.moaft.domain.explore.dto.PopularCreatorListRequest;
 import com.moaft.domain.explore.dto.PublicRecordSearchRequest;
 import com.moaft.domain.explore.dto.RecordSortType;
 import com.moaft.domain.explore.service.ExploreService;
-import com.moaft.domain.record.entity.ResultType;
+import com.moaft.domain.material.enums.MaterialType;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
 import com.moaft.global.response.PageResponse;
@@ -108,7 +108,7 @@ class ExploreControllerTest {
     @Test
     void forwardsSearchFiltersAndPagination() throws Exception {
         when(jwtProvider.getUserIdFromAccessToken("valid")).thenReturn(1L);
-        var request = new PublicRecordSearchRequest("캐릭터", List.of(ResultType.IMAGE, ResultType.VIDEO),
+        var request = new PublicRecordSearchRequest("캐릭터", List.of(MaterialType.IMAGE, MaterialType.VIDEO),
                 List.of(1L, 2L), RecordSortType.MOST_SAVED, 2, 5);
         when(exploreService.searchPublicRecords(request)).thenReturn(new PageResponse<>(List.of(), 2, 5, 8, 2));
 
@@ -124,7 +124,7 @@ class ExploreControllerTest {
     void acceptsUpperBounds() throws Exception {
         when(jwtProvider.getUserIdFromAccessToken("valid")).thenReturn(1L);
         var ids = LongStream.rangeClosed(1, 100).boxed().toList();
-        var request = new PublicRecordSearchRequest("가".repeat(100), List.of(ResultType.values()),
+        var request = new PublicRecordSearchRequest("가".repeat(100), List.of(MaterialType.values()),
                 ids, RecordSortType.LATEST, 0, 100);
         when(exploreService.searchPublicRecords(request)).thenReturn(new PageResponse<>(List.of(), 0, 100, 0, 0));
 

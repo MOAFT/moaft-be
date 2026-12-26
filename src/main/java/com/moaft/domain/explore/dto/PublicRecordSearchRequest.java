@@ -1,6 +1,6 @@
 package com.moaft.domain.explore.dto;
 
-import com.moaft.domain.record.entity.ResultType;
+import com.moaft.domain.material.enums.MaterialType;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -12,7 +12,7 @@ import java.util.List;
 
 public record PublicRecordSearchRequest(
         @Size(max = 100) String keyword,
-        @BindParam("result_types") @Size(max = 5) List<@NotNull ResultType> resultTypes,
+        @BindParam("result_types") @Size(max = 5) List<@NotNull MaterialType> resultTypes,
         @BindParam("category_ids") @Size(max = 100) List<@NotNull @Positive Long> categoryIds,
         RecordSortType sort,
         @PositiveOrZero Integer page,
