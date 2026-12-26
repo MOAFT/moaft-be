@@ -1,6 +1,5 @@
 package com.moaft.domain.explore.dto;
 
-
 import com.moaft.domain.material.enums.MaterialType;
 import com.moaft.domain.record.enums.RecordType;
 
@@ -24,7 +23,7 @@ public record RecordSummaryResponse(
         tags = tags == null ? List.of() : List.copyOf(tags);
     }
 
-    public record CategoryResponse(Long categoryId, String name) {
+    public record CategoryResponse(String code, String name) {
     }
 
     public record AuthorResponse(Long userId, String nickname, String profileImageUrl) {
