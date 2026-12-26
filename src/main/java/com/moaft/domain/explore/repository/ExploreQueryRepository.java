@@ -3,8 +3,9 @@ package com.moaft.domain.explore.repository;
 import com.moaft.domain.explore.dto.PopularCreatorListRequest;
 import com.moaft.domain.explore.dto.PublicRecordSearchRequest;
 import com.moaft.domain.explore.dto.RecordSortType;
+import com.moaft.domain.material.entity.QMediaAsset;
 import com.moaft.domain.material.enums.MaterialRole;
-import com.moaft.domain.record.entity.QMediaAsset;
+import com.moaft.domain.material.enums.MaterialType;
 import com.moaft.domain.record.enums.RecordStatus;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
@@ -27,10 +28,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static com.moaft.domain.record.entity.QCategory.category;
+import static com.moaft.domain.material.entity.QRecordMaterial.recordMaterial;
 import static com.moaft.domain.record.entity.QProductionStepTool.productionStepTool;
 import static com.moaft.domain.record.entity.QRecord.record;
-import static com.moaft.domain.record.entity.QRecordMaterial.recordMaterial;
 import static com.moaft.domain.record.entity.QRecordTag.recordTag;
 import static com.moaft.domain.record.entity.QSavedRecord.savedRecord;
 import static com.moaft.domain.record.entity.QVariationItem.variationItem;
@@ -86,11 +86,10 @@ public class ExploreQueryRepository {
 
         List<Tuple> rows = queryFactory
                 .select(record.id, record.title, record.description, record.recordType, record.resultType,
-                        category.id, category.name, user.id, user.nickname, profile.storageKey,
+                        record.category, user.id, user.nickname, profile.storageKey,
                         savedCount, record.createdAt)
                 .from(record)
                 .join(record.user, user)
-                .leftJoin(record.category, category)
                 .leftJoin(user.profileImage, profile)
                 .where(conditions)
                 .orderBy(primaryOrder(request.sort(), savedCount), record.id.desc())
@@ -104,8 +103,8 @@ public class ExploreQueryRepository {
         var content = rows.stream().map(row -> {
             Long id = row.get(record.id);
             return new PublicRecordRow(id, row.get(record.title), row.get(record.description),
-                    row.get(record.recordType), row.get(record.resultType), row.get(category.id),
-                    row.get(category.name), thumbnails.get(id), row.get(user.id), row.get(user.nickname),
+                    row.get(record.recordType), row.get(record.resultType), row.get(record.category),
+                    thumbnails.get(id), row.get(user.id), row.get(user.nickname),
                     row.get(profile.storageKey), tags.getOrDefault(id, List.of()),
                     row.get(savedCount), row.get(record.createdAt));
         }).toList();
@@ -119,8 +118,8 @@ public class ExploreQueryRepository {
         if (!request.resultTypes().isEmpty()) {
             conditions.and(record.resultType.in(request.resultTypes()));
         }
-        if (!request.categoryIds().isEmpty()) {
-            conditions.and(record.category.id.in(request.categoryIds()));
+        if (!request.categories().isEmpty()) {
+            conditions.and(record.category.in(request.categories()));
         }
         if (StringUtils.hasText(request.keyword())) {
             String keyword = request.keyword().strip();
@@ -172,7 +171,7 @@ public class ExploreQueryRepository {
                 .from(recordMaterial).join(recordMaterial.mediaAsset, asset)
                 .where(recordId.in(ids),
                         recordMaterial.materialRole.in(MaterialRole.FINAL_OUTPUT, MaterialRole.VARIATION_OUTPUT),
-                        asset.thumbnailStorageKey.isNotNull().or(asset.mediaType.eq(MediaType.IMAGE)))
+                        asset.thumbnailStorageKey.isNotNull().or(asset.mediaType.eq(MaterialType.IMAGE)))
                 .orderBy(recordMaterial.displayOrder.asc(), recordMaterial.id.asc())
                 .fetch();
         for (Tuple row : rows) {
