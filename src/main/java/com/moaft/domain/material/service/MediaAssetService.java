@@ -2,19 +2,20 @@ package com.moaft.domain.material.service;
 
 import com.moaft.domain.material.dto.MediaAssetDto;
 import com.moaft.domain.material.entity.MediaAsset;
+import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.material.enums.MimeType;
 import com.moaft.domain.material.enums.UploadStatus;
 import com.moaft.domain.material.repository.MediaAssetRepository;
+import com.moaft.domain.material.repository.RecordMaterialRepository;
 import com.moaft.domain.user.entity.User;
 import com.moaft.domain.user.repository.UserRepository;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
 import com.moaft.global.s3.S3FileStorage;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
@@ -25,27 +26,25 @@ public class MediaAssetService {
     private final UserRepository userRepository;
     private final MediaAssetRepository mediaAssetRepository;
     private final S3FileStorage s3FileStorage;
-    private final String thumbnailMimeType = "image/jpeg";
-
+    private final RecordMaterialRepository recordMaterialRepository;
 
     @Transactional
     public MediaAssetDto.IssueUploadUrlResponseDto issueUploadUrl(Long userId, MediaAssetDto.IssueUploadUrlRequestDto request) {
         validateFileSize(request.fileSize());
         User user = userRepository.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-        MediaAsset asset = MediaAsset.createMediaAsset(request, user);
+        MediaAsset asset = new MediaAsset(request, user);
         mediaAssetRepository.save(asset);
         String storageKey = asset.getStorageKey();
         LocalDateTime expiresAt = LocalDateTime.now().plus(s3FileStorage.getPutExpiration());
         String uploadUrl = s3FileStorage.presignPut(storageKey, asset.getMimeType());
-        String thumbnailUploadUrl = s3FileStorage.presignPut(MediaAsset.toThumbnailStorageKey(storageKey, thumbnailMimeType), thumbnailMimeType);
+        String thumbnailUploadUrl = s3FileStorage.presignPut(asset.toThumbnailStorageKey(storageKey), asset.thumbnailMimeType());
         return new MediaAssetDto.IssueUploadUrlResponseDto(
                 asset.getId(), uploadUrl, thumbnailUploadUrl, expiresAt
         );
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BusinessException.class)     //BusinessException이 발생해도 그때까지 바꾼 DB 내용은 저장
     public MediaAssetDto.CompleteUploadResponseDto completeUpload(Long userId, Long mediaAssetId) {
-        User user = userRepository.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         // 1. 파일 찾기
         MediaAsset mediaAsset = mediaAssetRepository.findById(mediaAssetId).orElseThrow(
                 ()->new BusinessException(ErrorCode.MEDIA_ASSET_NOT_FOUND)
@@ -58,13 +57,18 @@ public class MediaAssetService {
         if (mediaAsset.getUploadStatus() == UploadStatus.PENDING) {
             long actualSize = s3FileStorage.findSize(mediaAsset.getStorageKey())
                     .orElseThrow(() -> new BusinessException(ErrorCode.MEDIA_ASSET_NOT_UPLOADED));
-            validateFileSize(actualSize);
 
-            String thumbnailStorageKey =
-                    MediaAsset.toThumbnailStorageKey(mediaAsset.getStorageKey(), thumbnailMimeType);
+            String thumbnailStorageKey = mediaAsset.toThumbnailStorageKey(mediaAsset.getStorageKey());
             boolean hasThumbnail = s3FileStorage.exists(thumbnailStorageKey);
 
-            mediaAsset.completeUpload(hasThumbnail ? thumbnailStorageKey : null);
+            // 용량을 넘긴 파일은 S3와 DB에서 모두 지운다
+            if (actualSize >= MAX_FILE_SIZE) {
+                s3FileStorage.delete(mediaAsset.getStorageKey());   //s3에서 원본 파일 삭제
+                s3FileStorage.delete(thumbnailStorageKey);  // s3에서 썸네일 삭제
+                mediaAssetRepository.delete(mediaAsset);        // db에서 행 삭제
+                throw new BusinessException(ErrorCode.MEDIA_ASSET_SIZE_EXCEEDED);
+            }
+            mediaAsset.completeUpload(actualSize, hasThumbnail ? thumbnailStorageKey : null);
         }
         // 4. 응답 만들기
         String fileUrl = s3FileStorage.presignGet(mediaAsset.getStorageKey());
@@ -81,5 +85,30 @@ public class MediaAssetService {
         if (fileSize >= MAX_FILE_SIZE) {
             throw new BusinessException(ErrorCode.MEDIA_ASSET_SIZE_EXCEEDED);
         }
+    }
+
+    @Transactional
+    public void deleteMediaAsset(Long userId, Long mediaAssetId) {
+        // 1. 파일 찾기
+        MediaAsset mediaAsset = mediaAssetRepository.findById(mediaAssetId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEDIA_ASSET_NOT_FOUND));
+
+        // 2. 본인 파일인지 확인
+        if (mediaAsset.getUploadedBy() == null || !mediaAsset.getUploadedBy().getId().equals(userId)) {
+            throw new BusinessException(ErrorCode.MEDIA_ASSET_ACCESS_DENIED);
+        }
+        // 3. 기록이나 프로필 이미지에 연결돼 있으면 삭제 불가
+        if (recordMaterialRepository.existsByMediaAssetId(mediaAssetId)
+                || userRepository.existsByProfileImageId(mediaAssetId)) {
+            throw new BusinessException(ErrorCode.MEDIA_ASSET_IN_USE);
+        }
+
+        // 4. DB 삭제 후 S3의 원본과 썸네일 삭제
+        String storageKey = mediaAsset.getStorageKey();
+        mediaAssetRepository.delete(mediaAsset);
+        mediaAssetRepository.flush();   // DB에서 삭제가 되자 않으면 여기서 트랜잭션이 멈춘다 -> 쿼리가 실패하면 s3에서 삭제가 안되도록 하기 위함
+
+        s3FileStorage.delete(storageKey);
+        s3FileStorage.delete(mediaAsset.toThumbnailStorageKey(storageKey));
     }
 }

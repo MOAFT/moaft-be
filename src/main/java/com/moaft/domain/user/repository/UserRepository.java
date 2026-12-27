@@ -16,4 +16,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsBySocialProviderAndOauthId(SocialProvider socialProvider, String oauthId);
 
     public Optional<User> findById(Long userId);
+
+    boolean existsByProfileImageId(Long mediaAssetId);
 }
