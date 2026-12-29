@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
+
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 @Service
@@ -36,8 +38,8 @@ public class MediaAssetService {
         mediaAssetRepository.save(asset);
         String storageKey = asset.getStorageKey();
         LocalDateTime expiresAt = LocalDateTime.now().plus(s3FileStorage.getPutExpiration());
-        String uploadUrl = s3FileStorage.presignPut(storageKey, asset.getMimeType());
-        String thumbnailUploadUrl = s3FileStorage.presignPut(asset.toThumbnailStorageKey(storageKey), asset.thumbnailMimeType());
+        String uploadUrl = s3FileStorage.presignPut(storageKey, asset.getMimeType(), asset.getFileSize());
+        String thumbnailUploadUrl = s3FileStorage.presignPut(asset.toThumbnailStorageKey(storageKey), asset.thumbnailMimeType(), null);
         return new MediaAssetDto.IssueUploadUrlResponseDto(
                 asset.getId(), uploadUrl, thumbnailUploadUrl, expiresAt
         );
@@ -54,15 +56,17 @@ public class MediaAssetService {
             throw new BusinessException(ErrorCode.MEDIA_ASSET_ACCESS_DENIED);
         }
         // 3. 아직 완료되지 않은 파일만 S3 확인 후 상태 변경
+        String storageKey = mediaAsset.getStorageKey();
         if (mediaAsset.getUploadStatus() == UploadStatus.PENDING) {
-            long actualSize = s3FileStorage.findSize(mediaAsset.getStorageKey())
+            long actualSize = s3FileStorage.findSize(storageKey)
                     .orElseThrow(() -> new BusinessException(ErrorCode.MEDIA_ASSET_NOT_UPLOADED));
 
-            String thumbnailStorageKey = mediaAsset.toThumbnailStorageKey(mediaAsset.getStorageKey());
-            boolean hasThumbnail = s3FileStorage.exists(thumbnailStorageKey);
+            String thumbnailStorageKey = mediaAsset.toThumbnailStorageKey(storageKey);
+            Optional<Long> thumbnailSize = s3FileStorage.findSize(thumbnailStorageKey);
+            boolean hasThumbnail = thumbnailSize.isPresent();
 
             // 용량을 넘긴 파일은 S3와 DB에서 모두 지운다
-            if (actualSize >= MAX_FILE_SIZE) {
+            if (actualSize >= MAX_FILE_SIZE || thumbnailSize.orElse(0L) >= MAX_FILE_SIZE) {
                 s3FileStorage.delete(mediaAsset.getStorageKey());   //s3에서 원본 파일 삭제
                 s3FileStorage.delete(thumbnailStorageKey);  // s3에서 썸네일 삭제
                 mediaAssetRepository.delete(mediaAsset);        // db에서 행 삭제

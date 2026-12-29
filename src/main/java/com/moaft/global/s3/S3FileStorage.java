@@ -34,11 +34,13 @@ public class S3FileStorage {
     @Value("${aws.s3.bucket}")
     private String bucket;
 
-    public String presignPut(String key, MimeType mimeType) {
+    public String presignPut(String key, MimeType mimeType, Long fileSize) {
         PutObjectRequest putRequest = PutObjectRequest.builder()
                 .bucket(bucket)
                 .key(key)
                 .contentType(mimeType.getMimeType())
+                .contentLength(fileSize)   // 요청 때 알려준 크기와 다르면 거절
+                .ifNoneMatch("*")          // 같은 경로에 이미 파일이 있으면 거절
                 .build();
 
         PutObjectPresignRequest presignRequest = PutObjectPresignRequest.builder()

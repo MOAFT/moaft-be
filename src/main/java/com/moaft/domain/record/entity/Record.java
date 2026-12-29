@@ -43,6 +43,7 @@ public class Record extends BaseEntity {
     private MaterialType resultType;
 
     @Enumerated(EnumType.STRING)
+    @Column(length = 30, columnDefinition = "VARCHAR(30)")
     private Category category;
 
     private Integer estimatedDuration;
