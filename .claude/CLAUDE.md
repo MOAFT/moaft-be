@@ -18,7 +18,7 @@
 - `/api/v1` 같은 접두사는 필수가 아니다. (예: `/auth/kakao`)
 - JSON 필드는 snake_case다. (Jackson `SNAKE_CASE` 전역 설정)
 - 비즈니스 예외는 `BusinessException(ErrorCode)`로 던지고, `ErrorCode`에 HTTP 상태·코드·메시지를 정의한다.
-  - 코드 접두사: 공통 `C`, 인증 `A`, 기록 `R`, 유저 `U`
+  
 
 ## 인증
 - 소셜 로그인(Google·카카오) 인가 코드는 백엔드가 처리한다.
