@@ -41,8 +41,8 @@ public class ExploreService {
     }
 
     private RecordSummaryResponse toSummary(PublicRecordRow row) {
-        CategoryResponse category = row.categoryId() == null
-                ? null : new CategoryResponse(row.categoryId(), row.categoryName());
+        CategoryResponse category = row.category() == null
+                ? null : new CategoryResponse(row.category().name(), row.category().getDisplayName());
         AuthorResponse author = new AuthorResponse(
                 row.userId(), row.nickname(), mediaUrl(row.profileImageKey()));
 

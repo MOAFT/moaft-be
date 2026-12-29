@@ -3,6 +3,8 @@ package com.moaft.domain.ai.service;
 
 import com.moaft.domain.ai.AiAnalysisTestOutput;
 import com.moaft.domain.ai.dto.AiAnalysisDto;
+import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.record.enums.RecordType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -41,13 +43,13 @@ class AiAnalysisServiceTest {
     @DisplayName("제작 과정 분석")
     void analyzeProduction() {
         AiAnalysisDto.Request request = new AiAnalysisDto.Request(
-                AiAnalysisDto.RecordType.PRODUCTION,
+                RecordType.PRODUCTION,
                 "IMAGE",
                 "이미지",
                 "AI를 활용한 캐릭터 이미지 제작",
                 List.of(
                         new AiAnalysisDto.Material(
-                                AiAnalysisDto.MaterialType.TEXT,
+                                MaterialType.TEXT,
                                 """
 사용자: 귀여운 흰색 고양이 캐릭터를 만들어줘. 전체적으로 머리가 크고 몸이 작은 2.5등신 비율의 3D 애니메이션 스타일로 만들어줘. 털은 순백색이고 부드럽고 폭신폭신한 질감이 느껴졌으면 좋겠어. 눈동자는 맑고 선명한 하늘색이며, 동그란 눈 안에는 작은 흰색 하이라이트가 들어가 있어야 해. 양쪽 귀는 삼각형 모양이고 귀 끝부분만 검정색으로 표현해줘. 꼬리는 길고 부드럽게 휘어진 형태이며 꼬리 끝 약 20%만 검정색이야. 코는 작고 분홍색이고, 입은 작은 'ω' 모양으로 만들어줘. 양쪽 볼에는 연한 분홍색 홍조를 추가해줘. 고양이는 정면을 바라보며 두 발로 서 있고, 앞발은 몸 앞에 자연스럽게 모으고 있어. 배경은 따뜻한 크림색 단색으로 하고 부드러운 스튜디오 조명을 적용해줘. 캐릭터의 전신이 화면 중앙에 보이도록 정사각형 비율로 생성해줘.
 
@@ -90,13 +92,13 @@ ChatGPT: 기존 고양이 캐릭터의 외형과 표정을 유지하면서 배�
     @DisplayName("변화 과정 분석")
     void analyzeVariation() {
         AiAnalysisDto.Request request = new AiAnalysisDto.Request(
-                AiAnalysisDto.RecordType.VARIATION,
+                RecordType.VARIATION,
                 "IMAGE",
                 "이미지",
                 "기존 고양이 캐릭터의 디자인 변화",
                 List.of(
                         new AiAnalysisDto.Material(
-                                AiAnalysisDto.MaterialType.TEXT,
+                                MaterialType.TEXT,
                                 """
                                 사용자: 기존 흰색 고양이 캐릭터를 검은색으로 변경해줘.
                                 AI: 검은색 고양이 캐릭터를 생성했습니다.

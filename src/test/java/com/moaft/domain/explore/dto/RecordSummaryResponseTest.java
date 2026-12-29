@@ -1,7 +1,7 @@
 package com.moaft.domain.explore.dto;
 
-import com.moaft.domain.record.entity.RecordType;
-import com.moaft.domain.record.entity.ResultType;
+import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.record.enums.RecordType;
 import com.moaft.global.response.PageResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
@@ -23,8 +23,8 @@ class RecordSummaryResponseTest {
     @Test
     void serializesLastPageWithRecordSummary() {
         var summary = new RecordSummaryResponse(
-                101L, "캐릭터 제작", null, RecordType.PRODUCTION, ResultType.IMAGE,
-                new RecordSummaryResponse.CategoryResponse(1L, "캐릭터"), null,
+                101L, "캐릭터 제작", null, RecordType.PRODUCTION, MaterialType.IMAGE,
+                new RecordSummaryResponse.CategoryResponse("IMAGE_CHARACTER", "캐릭터"), null,
                 new RecordSummaryResponse.AuthorResponse(12L, "userA", null),
                 null, 24L, LocalDateTime.of(2026, 11, 13, 14, 0));
         var page = new PageImpl<>(List.of(summary), PageRequest.of(2, 12), 25);
@@ -36,7 +36,7 @@ class RecordSummaryResponseTest {
                   "content": [{
                     "record_id": 101, "title": "캐릭터 제작", "description": null,
                     "record_type": "PRODUCTION", "result_type": "IMAGE",
-                    "category": {"category_id": 1, "name": "캐릭터"},
+                    "category": {"code": "IMAGE_CHARACTER", "name": "캐릭터"},
                     "thumbnail_url": null,
                     "author": {"user_id": 12, "nickname": "userA", "profile_image_url": null},
                     "tags": [], "saved_count": 24, "created_at": "2026-11-13T14:00:00"

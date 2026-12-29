@@ -1,6 +1,7 @@
 package com.moaft.domain.explore.controller;
 
 import com.moaft.domain.explore.ExploreDatabaseTest;
+import com.moaft.global.exception.ErrorCode;
 import com.moaft.global.security.jwt.JwtProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -70,13 +71,14 @@ class ExploreApiIntegrationTest {
     @ValueSource(strings = {"스케치", "exploretool", "캐릭터"})
     void combinesFiltersWithoutDuplicatingRecordsOrSaves(String keyword) throws Exception {
         mvc.perform(authenticatedRequest().param("keyword", keyword)
-                        .param("category_ids", "251,252").param("result_types", "IMAGE,VIDEO"))
+                        .param("categories", "IMAGE_CHARACTER,VIDEO_ETC").param("result_types", "IMAGE,VIDEO"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total_elements").value(1))
                 .andExpect(jsonPath("$.content[0].saved_count").value(2))
                 .andExpect(jsonPath("$.content[0].tags.length()").value(2))
                 .andExpect(jsonPath("$.content[0].author.nickname").value("maker"))
-                .andExpect(jsonPath("$.content[0].category.name").value("디자인"))
+                .andExpect(jsonPath("$.content[0].category.code").value("IMAGE_CHARACTER"))
+                .andExpect(jsonPath("$.content[0].category.name").value("캐릭터"))
                 .andExpect(jsonPath("$.content[0].thumbnail_url").value("https://cdn.example.com/images/card.png"));
     }
 
@@ -106,8 +108,18 @@ class ExploreApiIntegrationTest {
     }
 
     @Test
+    void filtersByCategoryCodeWithinSameResultType() throws Exception {
+        mvc.perform(authenticatedRequest().param("categories", "IMAGE_GRAPHIC_POSTER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_elements").value(1))
+                .andExpect(jsonPath("$.content[0].record_id").value(255))
+                .andExpect(jsonPath("$.content[0].category.code").value("IMAGE_GRAPHIC_POSTER"))
+                .andExpect(jsonPath("$.content[0].category.name").value("그래픽·포스터"));
+    }
+
+    @Test
     void returnsEmptyPageForConflictingFilters() throws Exception {
-        mvc.perform(authenticatedRequest().param("result_types", "VIDEO").param("category_ids", "251"))
+        mvc.perform(authenticatedRequest().param("result_types", "VIDEO").param("categories", "IMAGE_CHARACTER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isEmpty())
                 .andExpect(jsonPath("$.total_elements").value(0));
@@ -116,9 +128,9 @@ class ExploreApiIntegrationTest {
     @Test
     void rejectsInvalidPageAndMissingOrWrongToken() throws Exception {
         mvc.perform(authenticatedRequest().param("page", "-1"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("C001"));
-        mvc.perform(get(PATH)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("A001"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()));
+        mvc.perform(get(PATH)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(ErrorCode.INVALID_TOKEN.getCode()));
         mvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.createRefreshToken(252L)))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("A001"));
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(ErrorCode.INVALID_TOKEN.getCode()));
     }
 }

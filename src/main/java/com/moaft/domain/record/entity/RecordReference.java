@@ -2,6 +2,7 @@ package com.moaft.domain.record.entity;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.CreatedDate;
@@ -34,4 +35,11 @@ public class RecordReference {
     @CreatedDate
     @Column(nullable = false, updatable = false)
     private LocalDateTime referencedAt;
+
+    @Builder
+    private RecordReference(Record targetRecord, Record sourceRecord, String snapshotData) {
+        this.targetRecord = targetRecord;
+        this.sourceRecord = sourceRecord;
+        this.snapshotData = snapshotData;
+    }
 }
