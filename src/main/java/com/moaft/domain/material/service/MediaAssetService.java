@@ -117,7 +117,8 @@ public class MediaAssetService {
             // 3번 확인 직후 다른 요청이 이 파일을 기록에 연결한 경우
             throw new BusinessException(ErrorCode.MEDIA_ASSET_IN_USE, e);
         }
-        s3FileStorage.delete(storageKey);
         s3FileStorage.delete(mediaAsset.toThumbnailStorageKey(storageKey));
+        s3FileStorage.delete(storageKey);
+
     }
 }
