@@ -13,6 +13,7 @@ import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
 import com.moaft.global.s3.S3FileStorage;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -109,9 +110,13 @@ public class MediaAssetService {
 
         // 4. DB 삭제 후 S3의 원본과 썸네일 삭제
         String storageKey = mediaAsset.getStorageKey();
-        mediaAssetRepository.delete(mediaAsset);
-        mediaAssetRepository.flush();   // DB에서 삭제가 되자 않으면 여기서 트랜잭션이 멈춘다 -> 쿼리가 실패하면 s3에서 삭제가 안되도록 하기 위함
-
+        try {
+            mediaAssetRepository.delete(mediaAsset);
+            mediaAssetRepository.flush();   // DELETE 쿼리를 지금 실행해서, 실패하면 S3 파일을 지우지 않는다
+        } catch (DataIntegrityViolationException e) {
+            // 3번 확인 직후 다른 요청이 이 파일을 기록에 연결한 경우
+            throw new BusinessException(ErrorCode.MEDIA_ASSET_IN_USE, e);
+        }
         s3FileStorage.delete(storageKey);
         s3FileStorage.delete(mediaAsset.toThumbnailStorageKey(storageKey));
     }
