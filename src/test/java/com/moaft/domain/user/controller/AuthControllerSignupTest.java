@@ -90,28 +90,28 @@ class AuthControllerSignupTest {
     }
 
     @Test
-    @DisplayName("아이디 형식이 틀리면 C001 (서비스 호출 없음)")
+    @DisplayName("아이디 형식이 틀리면 INVALID_INPUT (서비스 호출 없음)")
     void signupInvalidUsername() throws Exception {
         mockMvc.perform(post("/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("moaft_1", "MOAFT")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("C001"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()));
         verify(signupService, never()).signup(any(), any());
     }
 
     @Test
-    @DisplayName("없는 관심 분야 값이면 C001")
+    @DisplayName("없는 관심 분야 값이면 INVALID_INPUT")
     void signupUnknownInterest() throws Exception {
         mockMvc.perform(post("/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("BRANDING", "NOT_EXIST")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("C001"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()));
     }
 
     @Test
-    @DisplayName("서비스 에러는 ErrorCode 상태·코드로 응답 (U002 → 409)")
+    @DisplayName("서비스 에러는 ErrorCode 상태·코드로 응답 (DUPLICATE_USERNAME → 409)")
     void signupBusinessError() throws Exception {
         when(signupService.signup(any(), any())).thenThrow(new BusinessException(ErrorCode.DUPLICATE_USERNAME));
 
@@ -119,11 +119,11 @@ class AuthControllerSignupTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("U002"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.DUPLICATE_USERNAME.getCode()));
     }
 
     @Test
-    @DisplayName("agreed_policy_document_ids를 생략하면 C001 (빈 배열은 서비스로 넘어감)")
+    @DisplayName("agreed_policy_document_ids를 생략하면 INVALID_INPUT (빈 배열은 서비스로 넘어감)")
     void signupMissingAgreedPolicies() throws Exception {
         String withoutAgreed = """
                 {"username":"moaft_1","nickname":"모아프트","interests":["BRANDING"]}
@@ -132,7 +132,7 @@ class AuthControllerSignupTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(withoutAgreed))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("C001"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()));
         verify(signupService, never()).signup(any(), any());
 
         when(signupService.signup(any(), any()))
@@ -141,11 +141,11 @@ class AuthControllerSignupTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("[1,2]", "[]")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("A017"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.REQUIRED_POLICY_NOT_AGREED.getCode()));
     }
 
     @Test
-    @DisplayName("signup_token 오류는 401 A015")
+    @DisplayName("signup_token 오류는 401 INVALID_SIGNUP_TOKEN")
     void signupInvalidToken() throws Exception {
         when(signupService.signup(any(), any())).thenThrow(new BusinessException(ErrorCode.INVALID_SIGNUP_TOKEN));
 
@@ -153,7 +153,7 @@ class AuthControllerSignupTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("A015"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_SIGNUP_TOKEN.getCode()));
     }
 
     @Test
@@ -169,14 +169,14 @@ class AuthControllerSignupTest {
     }
 
     @Test
-    @DisplayName("아이디 중복 확인: 쿠키가 없으면 401 A015")
+    @DisplayName("아이디 중복 확인: 쿠키가 없으면 401 INVALID_SIGNUP_TOKEN")
     void usernameCheckWithoutToken() throws Exception {
         when(signupService.isUsernameAvailable(null, "moaft_1"))
                 .thenThrow(new BusinessException(ErrorCode.INVALID_SIGNUP_TOKEN));
 
         mockMvc.perform(get("/auth/signup/username-check").param("username", "moaft_1"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("A015"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_SIGNUP_TOKEN.getCode()));
     }
 
     @Test

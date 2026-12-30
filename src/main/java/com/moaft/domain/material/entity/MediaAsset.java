@@ -2,6 +2,8 @@ package com.moaft.domain.material.entity;
 
 import com.moaft.domain.material.dto.MediaAssetDto;
 import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.material.enums.MimeType;
+import com.moaft.domain.material.enums.MimeTypeConverter;
 import com.moaft.domain.material.enums.UploadStatus;
 import com.moaft.global.exception.BusinessException;
 import jakarta.persistence.*;
@@ -39,11 +41,12 @@ public class MediaAsset {
     private String originalFileName;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20, columnDefinition = "VARCHAR(20)")
     private UploadStatus uploadStatus;
 
+    @Convert(converter = MimeTypeConverter.class)
     @Column(nullable = false, length = 100)
-    private String mimeType;
+    private MimeType mimeType;
 
     @Column(nullable = false)
     private Long fileSize;
@@ -67,40 +70,47 @@ public class MediaAsset {
     @Column
     private LocalDateTime uploadedAt;
 
+    private static final MimeType DEFAULT_THUMBNAIL_MIME_TYPE = MimeType.JPEG;
 
-    public static MediaAsset createMediaAsset(MediaAssetDto.IssueUploadUrlRequestDto requestDto, User user) {
-        MediaAsset mediaAsset = new MediaAsset();
+
+    public MediaAsset(MediaAssetDto.IssueUploadUrlRequestDto requestDto, User user) {
         String uuid = UUID.randomUUID().toString();
-        String extension = MediaAsset.getExtension(requestDto.mimeType());
-        mediaAsset.storageKey = "uploads/" + user.getId() + "/" + uuid + extension;
-        mediaAsset.originalFileName = requestDto.originalFileName();
-        mediaAsset.uploadStatus = UploadStatus.PENDING;
-        mediaAsset.fileSize = requestDto.fileSize();
-        mediaAsset.mimeType = requestDto.mimeType();
-        mediaAsset.mediaType = toMediaType(requestDto.mimeType());
-        mediaAsset.uploadedBy = user;
-        return mediaAsset;
-    }
-    private static MaterialType toMediaType(String mimeType){
-        return switch (mimeType.split("/")[0]){
-            case "image" -> MaterialType.IMAGE;
-            case "video" -> MaterialType.VIDEO;
-            default -> MaterialType.FILE;
-        };
+        this.originalFileName = requestDto.originalFileName();
+        this.uploadStatus = UploadStatus.PENDING;
+        this.fileSize = requestDto.fileSize();
+        this.mimeType = MimeType.from(requestDto.mimeType());
+        this.storageKey = issueStorageKey(user.getId());
+        this.mediaType = MimeType.from(requestDto.mimeType()).getMediaType();
+        this.uploadedBy = user;
     }
 
-    public static String toThumbnailStorageKey(String storageKey, String mimeType) {
+    private String issueStorageKey(Long userId) {
+        String[] key = new String[3];
+        key[0] = "uploads";
+        key[1] = userId + "";
+        key[2] = UUID.randomUUID().toString() + this.mimeType.getExtension();
+        return String.join("/", key);
+    }
+
+    // storageKey를 이용하여 썸네일 storageKey 경로 만들기
+    public String toThumbnailStorageKey(String storageKey) {
         String[] thumbnailKey = storageKey.split("/");
         thumbnailKey[0] = "thumbnails";
-        thumbnailKey[2] = thumbnailKey[2].substring(0, thumbnailKey[2].lastIndexOf('.')) + getExtension(mimeType);
+        thumbnailKey[2] = extractUUID(storageKey) + thumbnailMimeType().getExtension();
         return String.join("/", thumbnailKey);
     }
 
-    private static String getExtension(String mimeType) {
-        return "." + mimeType.substring(mimeType.lastIndexOf('/') + 1);
+    public String extractUUID(String key){
+        String word = key.split("/")[2];
+        return word.substring(0, word.lastIndexOf('.'));
     }
 
-    public void completeUpload(String thumbnailStorageKey) {
+    public MimeType thumbnailMimeType() {
+        return mediaType == MaterialType.IMAGE ? this.getMimeType() : DEFAULT_THUMBNAIL_MIME_TYPE;
+    }
+
+    public void completeUpload(Long fileSize, String thumbnailStorageKey) {
+        this.fileSize = fileSize;
         this.uploadStatus = UploadStatus.UPLOADED;
         this.thumbnailStorageKey  = thumbnailStorageKey;
         this.uploadedAt = LocalDateTime.now();

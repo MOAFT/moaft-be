@@ -4,7 +4,8 @@ import com.moaft.domain.explore.ExploreDatabaseTest;
 import com.moaft.domain.explore.dto.PopularCreatorListRequest;
 import com.moaft.domain.explore.dto.PublicRecordSearchRequest;
 import com.moaft.domain.explore.dto.RecordSortType;
-import com.moaft.domain.record.entity.ResultType;
+import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.record.enums.Category;
 import com.moaft.global.config.QueryDslConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,14 +90,14 @@ class ExploreQueryRepositoryTest {
 
     @Test
     void filtersByToolAndReturnsAllTagsAndExactSaveCount() {
-        var request = new PublicRecordSearchRequest(" EXPLOREtool ", List.of(ResultType.IMAGE, ResultType.TEXT),
-                List.of(251L, 252L), RecordSortType.MOST_SAVED, 0, 12);
+        var request = new PublicRecordSearchRequest(" EXPLOREtool ", List.of(MaterialType.IMAGE, MaterialType.TEXT),
+                List.of(Category.IMAGE_CHARACTER, Category.IMAGE_PHOTO), RecordSortType.MOST_SAVED, 0, 12);
         var page = repository.searchPublicRecords(request);
         assertThat(page.getContent()).singleElement().satisfies(row -> {
             assertThat(row.savedCount()).isEqualTo(2);
             assertThat(row.tags()).containsExactly("스케치", "스케치북");
             assertThat(row.thumbnailKey()).isEqualTo("images/card.png");
-            assertThat(row.categoryName()).isEqualTo("디자인");
+            assertThat(row.category()).isEqualTo(Category.IMAGE_CHARACTER);
             assertThat(row.nickname()).isEqualTo("maker");
         });
     }
@@ -115,7 +116,7 @@ class ExploreQueryRepositoryTest {
         assertThat(repository.searchPublicRecords(new PublicRecordSearchRequest(
                 "스케치", null, null, null, null, null)).getTotalElements()).isOne();
         assertThat(repository.searchPublicRecords(new PublicRecordSearchRequest(
-                "스케치", List.of(ResultType.VIDEO), null, null, null, null)).getContent()).isEmpty();
+                "스케치", List.of(MaterialType.VIDEO), null, null, null, null)).getContent()).isEmpty();
     }
 
     @Test

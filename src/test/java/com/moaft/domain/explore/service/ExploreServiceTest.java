@@ -7,8 +7,9 @@ import com.moaft.domain.explore.dto.RecordSummaryResponse;
 import com.moaft.domain.explore.repository.ExploreQueryRepository;
 import com.moaft.domain.explore.repository.PopularCreatorRow;
 import com.moaft.domain.explore.repository.PublicRecordRow;
-import com.moaft.domain.record.entity.RecordType;
-import com.moaft.domain.record.entity.ResultType;
+import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.record.enums.Category;
+import com.moaft.domain.record.enums.RecordType;
 import com.moaft.global.response.PageResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
@@ -55,13 +56,13 @@ class ExploreServiceTest {
 
     @Test
     void mapsSummaryAndPreservesPageMetadata() {
-        var row = new PublicRecordRow(101L, "캐릭터", "설명", RecordType.PRODUCTION, ResultType.IMAGE,
-                1L, "디자인", "images/a #1.png", 12L, "maker", "/profiles/me.png",
+        var row = new PublicRecordRow(101L, "캐릭터", "설명", RecordType.PRODUCTION, MaterialType.IMAGE,
+                Category.IMAGE_UI_DESIGN, "images/a #1.png", 12L, "maker", "/profiles/me.png",
                 List.of("AI"), 24, createdAt);
         when(repository.searchPublicRecords(request)).thenReturn(new PageImpl<>(List.of(row), pageable, 25));
 
-        var expected = new RecordSummaryResponse(101L, "캐릭터", "설명", RecordType.PRODUCTION, ResultType.IMAGE,
-                new RecordSummaryResponse.CategoryResponse(1L, "디자인"),
+        var expected = new RecordSummaryResponse(101L, "캐릭터", "설명", RecordType.PRODUCTION, MaterialType.IMAGE,
+                new RecordSummaryResponse.CategoryResponse("IMAGE_UI_DESIGN", "UI·디자인"),
                 "https://cdn.example.com/assets/images/a%20%231.png",
                 new RecordSummaryResponse.AuthorResponse(12L, "maker", "https://cdn.example.com/assets/profiles/me.png"),
                 List.of("AI"), 24, createdAt);
@@ -70,8 +71,8 @@ class ExploreServiceTest {
 
     @Test
     void preservesMissingCategoryAndImages() {
-        var row = new PublicRecordRow(102L, "캐릭터", null, RecordType.VARIATION, ResultType.TEXT,
-                null, null, null, 12L, "maker", null, List.of(), 0, createdAt);
+        var row = new PublicRecordRow(102L, "캐릭터", null, RecordType.VARIATION, MaterialType.TEXT,
+                null, null, 12L, "maker", null, List.of(), 0, createdAt);
         when(repository.searchPublicRecords(request)).thenReturn(new PageImpl<>(List.of(row), pageable, 25));
 
         var summary = service.searchPublicRecords(request).content().getFirst();
@@ -82,8 +83,8 @@ class ExploreServiceTest {
 
     @Test
     void omitsStorageKeysWhenMediaBaseUrlIsMissing() {
-        var row = new PublicRecordRow(103L, "캐릭터", null, RecordType.PRODUCTION, ResultType.IMAGE,
-                null, null, "image.png", 12L, "maker", "profile.png", List.of(), 0, createdAt);
+        var row = new PublicRecordRow(103L, "캐릭터", null, RecordType.PRODUCTION, MaterialType.IMAGE,
+                null, "image.png", 12L, "maker", "profile.png", List.of(), 0, createdAt);
         when(repository.searchPublicRecords(request)).thenReturn(new PageImpl<>(List.of(row), pageable, 25));
 
         var summary = new ExploreService(repository, "").searchPublicRecords(request).content().getFirst();

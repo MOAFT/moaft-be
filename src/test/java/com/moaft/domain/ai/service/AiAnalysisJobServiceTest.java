@@ -2,7 +2,9 @@ package com.moaft.domain.ai.service;
 
 import com.moaft.domain.ai.dto.AiAnalysisDto;
 import com.moaft.domain.ai.entity.AnalysisJobStatus;
+import com.moaft.domain.material.enums.MaterialType;
 import com.moaft.domain.record.entity.Record;
+import com.moaft.domain.record.enums.RecordType;
 import com.moaft.domain.user.entity.User;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
@@ -68,7 +70,7 @@ class AiAnalysisJobServiceTest {
     private TaskExecutor executor;
 
     private final AiAnalysisDto.Request request = new AiAnalysisDto.Request(
-            AiAnalysisDto.RecordType.PRODUCTION, "IMAGE", "이미지", "포스터 제작", List.of(), null, null);
+            RecordType.PRODUCTION, "IMAGE", "이미지", "포스터 제작", List.of(), null, null);
 
     private String oauthId;
     private User user;
@@ -142,7 +144,7 @@ class AiAnalysisJobServiceTest {
                 INSERT INTO record_material (record_id, production_step_id, material_type, material_role, text_content)
                 VALUES (?, ?, 'TEXT', 'INTERMEDIATE_OUTPUT', '스케치')
                 """, sourceId, stepId);
-        var request = new AiAnalysisDto.Request(AiAnalysisDto.RecordType.VARIATION, null, null, null,
+        var request = new AiAnalysisDto.Request(RecordType.VARIATION, null, null, null,
                 List.of(), null, new AiAnalysisDto.ReferenceRecord("기존 포스터",
                 List.of(new AiAnalysisDto.ReferenceStep("초안", List.of("포스터 제작"), List.of("스케치")))));
         when(analysis.analyzeVariation(request)).thenReturn(
@@ -160,7 +162,7 @@ class AiAnalysisJobServiceTest {
     @Test
     void persistsFailureWhenVariationAnalysisThrows() {
         var variation = new AiAnalysisDto.Request(
-                AiAnalysisDto.RecordType.VARIATION, "IMAGE", "이미지", "포스터 변경", List.of(), null, null);
+                RecordType.VARIATION, "IMAGE", "이미지", "포스터 변경", List.of(), null, null);
         var job = jobs.createJob(user, null, variation);
         when(analysis.analyzeVariation(variation)).thenThrow(new BusinessException(ErrorCode.AI_ANALYSIS_FAILED));
 
@@ -179,8 +181,8 @@ class AiAnalysisJobServiceTest {
                 INSERT INTO record_material (record_id, material_type, material_role, text_content)
                 VALUES (?, 'TEXT', 'AI_INPUT', '처음 자료')
                 """, recordId);
-        var original = new AiAnalysisDto.Request(AiAnalysisDto.RecordType.PRODUCTION, null, null, null,
-                List.of(new AiAnalysisDto.Material(AiAnalysisDto.MaterialType.TEXT, "처음 자료")), null, null);
+        var original = new AiAnalysisDto.Request(RecordType.PRODUCTION, null, null, null,
+                List.of(new AiAnalysisDto.Material(MaterialType.TEXT, "처음 자료")), null, null);
         var result = new AiAnalysisDto.ProductionResult("결과", List.of("책"), "포스터", List.of());
         when(analysis.analyzeProduction(original)).thenThrow(new BusinessException(ErrorCode.AI_ANALYSIS_FAILED))
                 .thenReturn(result);
@@ -227,8 +229,8 @@ class AiAnalysisJobServiceTest {
                 INSERT INTO record_material (record_id, material_type, material_role, text_content)
                 VALUES (?, 'TEXT', 'AI_INPUT', '저장된 자료')
                 """, recordId);
-        var request = new AiAnalysisDto.Request(AiAnalysisDto.RecordType.PRODUCTION, null, null, null,
-                List.of(new AiAnalysisDto.Material(AiAnalysisDto.MaterialType.TEXT, "저장된 자료")), null, null);
+        var request = new AiAnalysisDto.Request(RecordType.PRODUCTION, null, null, null,
+                List.of(new AiAnalysisDto.Material(MaterialType.TEXT, "저장된 자료")), null, null);
         when(analysis.analyzeProduction(request)).thenReturn(
                 new AiAnalysisDto.ProductionResult("복구 결과", List.of("책"), "포스터", List.of()));
 

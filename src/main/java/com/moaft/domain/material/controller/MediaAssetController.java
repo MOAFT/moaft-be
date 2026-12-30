@@ -30,4 +30,12 @@ public class MediaAssetController {
     ) {
         return ResponseEntity.ok(mediaAssetService.completeUpload(userId, mediaAssetId));
     }
+    @DeleteMapping("/{mediaAssetId}")
+    public ResponseEntity<Void> deleteMediaAsset(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long mediaAssetId
+    ){
+        mediaAssetService.deleteMediaAsset(userId, mediaAssetId);
+        return ResponseEntity.noContent().build();
+    }
 }
