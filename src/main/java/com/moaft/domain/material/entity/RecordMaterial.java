@@ -65,4 +65,8 @@ public class RecordMaterial {
         this.displayOrder = displayOrder;
     }
 
+    // 같은 자료가 그대로 남을 때 순서만 바꾼다.
+    public void changeDisplayOrder(int displayOrder) {
+        this.displayOrder = displayOrder;
+    }
 }

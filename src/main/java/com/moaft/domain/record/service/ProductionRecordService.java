@@ -55,7 +55,7 @@ public class ProductionRecordService {
         Map<Long, MediaAsset> mediaAssets = recordMaterialService.getUploadedMediaAssets(userId, setupMaterials(request.finalResult(), request.aiInputs()));
 
         record.updateSetup(request);
-        recordMaterialService.replaceMaterials(record, SETUP_ROLES,
+        recordMaterialService.syncMaterials(record, SETUP_ROLES,
                 toSetupMaterials(record, request.finalResult(), request.aiInputs(), mediaAssets));
 
         recordRepository.flush();   // @LastModifiedDate(updatedAt)를 채우기 위해 먼저 반영
