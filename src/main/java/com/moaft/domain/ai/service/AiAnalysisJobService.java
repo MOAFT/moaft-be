@@ -6,7 +6,7 @@ import com.moaft.domain.ai.entity.AnalysisJobStatus;
 import com.moaft.domain.ai.entity.AnalysisType;
 import com.moaft.domain.ai.repository.AiAnalysisJobRepository;
 import com.moaft.domain.record.entity.Record;
-import com.moaft.domain.record.entity.RecordStatus;
+import com.moaft.domain.record.enums.RecordStatus;
 import com.moaft.domain.user.entity.User;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;

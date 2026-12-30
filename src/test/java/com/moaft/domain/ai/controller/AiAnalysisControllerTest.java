@@ -88,7 +88,7 @@ class AiAnalysisControllerTest {
 
         mockMvc.perform(post(JOB + "/retry").principal(() -> "7"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("AI005"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.AI_ANALYSIS_RETRY_UNAVAILABLE.getCode()));
     }
 
     @Test
@@ -107,7 +107,7 @@ class AiAnalysisControllerTest {
     void requiresAnAuthenticatedPrincipal() throws Exception {
         mockMvc.perform(post(SUBMIT).header("X-User-Id", "7"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("A001"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_TOKEN.getCode()));
         mockMvc.perform(get(JOB).principal(() -> "not-an-id"))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get(JOB + "/candidates"))
@@ -124,7 +124,7 @@ class AiAnalysisControllerTest {
 
         mockMvc.perform(post(SUBMIT).principal(() -> "7"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("AI004"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.AI_ANALYSIS_ALREADY_RUNNING.getCode()));
     }
 
     @Test
@@ -134,6 +134,6 @@ class AiAnalysisControllerTest {
 
         mockMvc.perform(get(JOB + "/candidates").principal(() -> "7"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("R002"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.RECORD_ACCESS_DENIED.getCode()));
     }
 }

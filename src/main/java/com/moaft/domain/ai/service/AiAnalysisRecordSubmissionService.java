@@ -2,13 +2,14 @@ package com.moaft.domain.ai.service;
 
 import com.moaft.domain.ai.dto.AiAnalysisDto;
 import com.moaft.domain.ai.repository.AiAnalysisJobRepository;
-import com.moaft.domain.record.entity.MaterialRole;
+import com.moaft.domain.material.entity.RecordMaterial;
+import com.moaft.domain.material.enums.MaterialRole;
+import com.moaft.domain.material.enums.MaterialType;
 import com.moaft.domain.record.entity.ProductionStep;
 import com.moaft.domain.record.entity.Record;
-import com.moaft.domain.record.entity.RecordMaterial;
 import com.moaft.domain.record.entity.RecordReference;
-import com.moaft.domain.record.entity.RecordStatus;
-import com.moaft.domain.record.entity.RecordType;
+import com.moaft.domain.record.enums.RecordStatus;
+import com.moaft.domain.record.enums.RecordType;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
 import jakarta.persistence.EntityManager;
@@ -78,7 +79,7 @@ public class AiAnalysisRecordSubmissionService {
         List<AiAnalysisDto.Material> materials = savedMaterials.stream()
                 .filter(material -> material.getMaterialRole() == MaterialRole.AI_INPUT)
                 .map(material -> new AiAnalysisDto.Material(
-                        AiAnalysisDto.MaterialType.valueOf(material.getMaterialType().name()), contentOf(material)))
+                        MaterialType.valueOf(material.getMaterialType().name()), contentOf(material)))
                 .filter(material -> StringUtils.hasText(material.content()))
                 .toList();
         AiAnalysisDto.ReferenceRecord reference = record.getRecordType() == RecordType.VARIATION
@@ -94,9 +95,9 @@ public class AiAnalysisRecordSubmissionService {
                 .findFirst()
                 .orElse(null);
         return new AiAnalysisDto.Request(
-                AiAnalysisDto.RecordType.valueOf(record.getRecordType().name()),
+                RecordType.valueOf(record.getRecordType().name()),
                 record.getResultType() == null ? null : record.getResultType().name(),
-                record.getCategory() == null ? null : record.getCategory().getName(),
+                record.getCategory() == null ? null : record.getCategory().getDisplayName(),
                 record.getDescription(), materials, finalResult, reference);
     }
 

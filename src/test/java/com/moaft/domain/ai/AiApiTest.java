@@ -1,6 +1,8 @@
 package com.moaft.domain.ai;
 
 import com.moaft.domain.ai.dto.AiAnalysisDto;
+import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.record.enums.RecordType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -246,8 +248,8 @@ public class AiApiTest {
 
                 ChatGPT: 책 표지를 하늘색으로 밝히고 따뜻한 조명이 페이지에 집중되도록 조정했어요.
                 """;
-        var originalRequest = new AiAnalysisDto.Request(AiAnalysisDto.RecordType.PRODUCTION, "IMAGE", null,
-                description, List.of(new AiAnalysisDto.Material(AiAnalysisDto.MaterialType.TEXT, prompt)),
+        var originalRequest = new AiAnalysisDto.Request(RecordType.PRODUCTION, "IMAGE", null,
+                description, List.of(new AiAnalysisDto.Material(MaterialType.TEXT, prompt)),
                 "펼친 책과 탁상등을 담은 수채화 독서 모임 포스터", null);
         jdbc.update("""
                 INSERT INTO ai_analysis_job (

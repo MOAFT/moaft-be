@@ -13,6 +13,7 @@ CREATE TABLE `media_asset` (
                                `thumbnail_storage_key` VARCHAR(500) NULL,
                                `upload_status`         VARCHAR(20)  NOT NULL DEFAULT 'PENDING',
                                `created_at`            DATETIME     NOT NULL,
+                               `uploaded_at`           DATETIME     NULL,
                                `uploaded_by_user_id`   BIGINT       NULL,
                                PRIMARY KEY (`id`),
                                UNIQUE KEY `UK_media_asset_storage_key` (`storage_key`)
@@ -85,15 +86,6 @@ CREATE TABLE `user_policy_document` (
                                         PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
--- 2. 기록
-CREATE TABLE `category` (
-                            `id`          BIGINT      NOT NULL AUTO_INCREMENT,
-                            `result_type` VARCHAR(20) NOT NULL,
-                            `name`        VARCHAR(30) NOT NULL,
-                            PRIMARY KEY (`id`),
-                            UNIQUE KEY `UK_category_type_name` (`result_type`, `name`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
-
 CREATE TABLE `tool` (
                         `id`        BIGINT      NOT NULL AUTO_INCREMENT,
                         `name`      VARCHAR(50) NOT NULL,
@@ -116,7 +108,7 @@ CREATE TABLE `record` (
                           `title`                 VARCHAR(50) NULL,
                           `description`           TEXT        NULL,
                           `result_type`           VARCHAR(20) NULL,
-                          `category_id`           BIGINT      NULL,
+                          `category`              VARCHAR(30) NULL,
                           `estimated_duration`    INT         NULL,
                           `is_public`             BOOLEAN     NOT NULL DEFAULT FALSE,
                           `is_copyable`           BOOLEAN     NOT NULL DEFAULT FALSE,
@@ -266,8 +258,6 @@ ALTER TABLE `user_policy_document`
 ALTER TABLE `record`
     ADD CONSTRAINT `FK_record_user` FOREIGN KEY (`user_id`)
         REFERENCES `users` (`id`) ON DELETE CASCADE,
-    ADD CONSTRAINT `FK_record_category` FOREIGN KEY (`category_id`)
-        REFERENCES `category` (`id`) ON DELETE RESTRICT,
     ADD CONSTRAINT `FK_record_copied_from` FOREIGN KEY (`copied_from_record_id`)
         REFERENCES `record` (`id`) ON DELETE SET NULL;
 
