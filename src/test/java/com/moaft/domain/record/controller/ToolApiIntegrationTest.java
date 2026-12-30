@@ -1,6 +1,7 @@
 package com.moaft.domain.record.controller;
 
 import com.moaft.domain.record.ToolDatabaseTest;
+import com.moaft.global.exception.ErrorCode;
 import com.moaft.global.security.jwt.JwtProvider;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +56,6 @@ class ToolApiIntegrationTest {
     void requiresLogin() throws Exception {
         mvc.perform(get(PATH))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("A001"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_TOKEN.getCode()));
     }
 }
