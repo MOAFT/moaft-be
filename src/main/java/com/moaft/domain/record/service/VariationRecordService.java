@@ -75,12 +75,12 @@ public class VariationRecordService {
         // 6. RecordMaterial 저장 (VARIATION_OUTPUT은 각 VariationItem에 연결, AI_INPUT)
         List<RecordMaterial> recordMaterials = new ArrayList<>();
         for (int i = 0; i < variationMaterials.size(); i++) {
-            recordMaterials.add(recordMaterialService.toRecordMaterial(record, variationItems.get(i), variationMaterials.get(i),
-                    MaterialRole.VARIATION_OUTPUT, 0, mediaAssets));
+            recordMaterials.add(recordMaterialService.toVariationMaterial(record, variationItems.get(i), variationMaterials.get(i),
+                    mediaAssets));
         }
         for (int i = 0; i < aiInputs.size(); i++) {
-            recordMaterials.add(recordMaterialService.toRecordMaterial(record, null, aiInputs.get(i),
-                    MaterialRole.AI_INPUT, i, mediaAssets));
+            recordMaterials.add(recordMaterialService.toRecordMaterial(record, aiInputs.get(i), MaterialRole.AI_INPUT,
+                    i, mediaAssets));
         }
         recordMaterialRepository.saveAll(recordMaterials);
 
