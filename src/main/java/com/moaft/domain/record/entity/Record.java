@@ -1,6 +1,7 @@
 package com.moaft.domain.record.entity;
 
 import com.moaft.domain.material.enums.MaterialType;
+import com.moaft.domain.record.dto.ProductionRecordDto.SetUpProductionRequest;
 import com.moaft.domain.record.dto.RecordDto;
 import com.moaft.domain.record.enums.Category;
 import com.moaft.domain.record.enums.RecordStatus;
@@ -48,6 +49,9 @@ public class Record extends BaseEntity {
 
     private Integer estimatedDuration;
 
+    @Column
+    private String aiContextSummary;
+
     @Column(nullable = false, columnDefinition = "TINYINT(1)")
     private Boolean isPublic = false;
 
@@ -71,12 +75,13 @@ public class Record extends BaseEntity {
     // 첫 입력 화면의 값으로 임시저장(DRAFT) 기록을 만든다.
     // 공개 여부·복제 허용·상태·조회수는 필드 기본값(비공개, 복제 비허용, DRAFT, 0)을 따른다.
 
-    public static Record createDraftRecord(User user, RecordType recordType, RecordDto.CreateRequest request) {
+    public static Record createDraftRecord(User user, RecordType recordType, RecordDto.SetupRequest request) {
         Record record = new Record();
         record.user = user;
         record.recordType = recordType;
         record.title = request.title();
         record.resultType = request.resultType();
+        record.aiContextSummary = request.aiContextSummary();
         record.shareKey = UUID.randomUUID().toString();
         return record;
     }

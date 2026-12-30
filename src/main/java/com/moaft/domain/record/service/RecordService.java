@@ -6,7 +6,10 @@ import com.moaft.domain.material.entity.RecordMaterial;
 import com.moaft.domain.material.enums.UploadStatus;
 import com.moaft.domain.material.repository.MediaAssetRepository;
 import com.moaft.domain.material.repository.RecordMaterialRepository;
+
+import com.moaft.domain.record.dto.ProductionRecordDto;
 import com.moaft.domain.record.dto.RecordDto;
+import com.moaft.domain.record.dto.VariationRecordDto;
 import com.moaft.domain.record.entity.Record;
 import com.moaft.domain.material.enums.MaterialRole;
 import com.moaft.domain.record.entity.RecordReference;
@@ -20,17 +23,15 @@ import com.moaft.domain.user.repository.UserRepository;
 import com.moaft.global.exception.BusinessException;
 import com.moaft.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
-import org.aspectj.weaver.NewFieldTypeMunger;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.moaft.domain.record.dto.RecordDto.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -44,17 +45,17 @@ public class RecordService {
     private final RecordReferenceRepository recordReferenceRepository;
 
     @Transactional
-    public RecordDto.CreateResponseDto createProductionRecord(Long userId, RecordDto.CreateProductionRequestDto request) {
+    public RecordDto.CreateResponseDto createProductionRecord(Long userId, ProductionRecordDto.SetUpProductionRequest request) {
         // TODO: 기록 생성 구현
         //  1. 사용자 조회
         User user = userRepository.findById(userId).orElseThrow(
                 () -> new BusinessException(ErrorCode.USER_NOT_FOUND)
         );
-        RecordDto.MaterialRequestDto finalResult = request.finalResult();
-        List<RecordDto.MaterialRequestDto> aiInputs = request.aiInputs() == null ? List.of() : request.aiInputs();
+        MaterialRequestDto finalResult = request.finalResult();
+        List<MaterialRequestDto> aiInputs = request.aiInputs() == null ? List.of() : request.aiInputs();
 
         //  2. 파일 자료(media_asset_id) 소유권·업로드 완료 여부 확인
-        List<RecordDto.MaterialRequestDto> allMaterials = new ArrayList<>(aiInputs);
+        List<MaterialRequestDto> allMaterials = new ArrayList<>(aiInputs);
         if (finalResult != null) {
             allMaterials.add(finalResult);
         }
@@ -80,7 +81,7 @@ public class RecordService {
     }
 
     @Transactional
-    public RecordDto.CreateResponseDto createVariationRecord(Long userId, RecordDto.CreateVariationRequestDto request) {
+    public RecordDto.CreateResponseDto createVariationRecord(Long userId, VariationRecordDto.SetUpVariationRequest request) {
         // 1. 사용자 조회
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
