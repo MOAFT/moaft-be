@@ -85,4 +85,14 @@ public class Record extends BaseEntity {
         record.shareKey = UUID.randomUUID().toString();
         return record;
     }
+
+    // 기록 정리하기 화면의 공통 값으로 갱신 (제작과정·생성모음 공통)
+    public void updateSetup(RecordDto.SetupRequest request) {
+        this.title = request.title();
+        this.resultType = request.resultType();
+        // 결과물 유형이 바뀌어 기존 카테고리가 맞지 않으면 비움
+        if (this.category != null && !this.category.belongsTo(this.resultType)) {
+            this.category = null;
+        }
+    }
 }
