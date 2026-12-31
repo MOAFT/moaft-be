@@ -14,7 +14,7 @@ import static org.mockito.Mockito.when;
 class ToolResponseTest {
 
     @Test
-    void serializesOnlyToolIdAndName() {
+    void serializesToolIdNameAndAliases() {
         var tool = mock(Tool.class);
         when(tool.getId()).thenReturn(1L);
         when(tool.getName()).thenReturn("ChatGPT");
@@ -22,10 +22,10 @@ class ToolResponseTest {
                 .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
                 .build();
 
-        var json = mapper.writeValueAsString(List.of(ToolResponse.from(tool)));
+        var json = mapper.writeValueAsString(List.of(ToolResponse.from(tool, List.of("챗지피티", "GPT"))));
 
         assertThat(mapper.readTree(json)).isEqualTo(mapper.readTree("""
-                [{"tool_id": 1, "name": "ChatGPT"}]
+                [{"tool_id": 1, "name": "ChatGPT", "aliases": ["챗지피티", "GPT"]}]
                 """));
     }
 }
