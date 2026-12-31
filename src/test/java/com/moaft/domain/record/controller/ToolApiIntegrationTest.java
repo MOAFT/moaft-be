@@ -40,15 +40,15 @@ class ToolApiIntegrationTest {
     void returnsOnlyPresetToolsInIdOrder() throws Exception {
         jdbc.update("""
                 insert into tool (id, name, is_preset)
-                values (302, 'Test Alpha', true), (303, 'Custom', false), (301, 'Test Beta', true)
+                values (-4, 'Test Alpha', true), (-3, 'Custom', false), (-5, 'Test Beta', true)
                 """);
 
         mvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.createAccessToken(1L)))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
                         [
-                          {"tool_id":301,"name":"Test Beta","aliases":[]},
-                          {"tool_id":302,"name":"Test Alpha","aliases":[]}
+                          {"tool_id":-5,"name":"Test Beta","aliases":[]},
+                          {"tool_id":-4,"name":"Test Alpha","aliases":[]}
                         ]
                         """, JsonCompareMode.STRICT));
     }

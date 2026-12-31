@@ -1,4 +1,4 @@
-CREATE TABLE `tool_alias` (
+CREATE TABLE IF NOT EXISTS `tool_alias` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `tool_id` BIGINT NOT NULL,
     `alias` VARCHAR(100) COLLATE utf8mb4_bin NOT NULL,
