@@ -32,6 +32,13 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/migrations/20261231_add_tool_alias.sql
+      data-locations: classpath:db/seed.sql
+      encoding: UTF-8
+
   jpa:
     hibernate:
       ddl-auto: validate
