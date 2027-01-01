@@ -7,6 +7,7 @@ import com.moaft.domain.material.entity.QMediaAsset;
 import com.moaft.domain.material.enums.MaterialRole;
 import com.moaft.domain.material.enums.MaterialType;
 import com.moaft.domain.record.enums.RecordStatus;
+import com.moaft.domain.record.enums.RecordType;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.OrderSpecifier;
@@ -23,6 +24,7 @@ import org.springframework.data.support.PageableExecutionUtils;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +41,8 @@ import static com.moaft.domain.user.entity.QUser.user;
 @Repository
 @RequiredArgsConstructor
 public class ExploreQueryRepository {
+
+    private static final int HOME_SECTION_LIMIT = 10;
 
     private final JPAQueryFactory queryFactory;
 
@@ -76,13 +80,65 @@ public class ExploreQueryRepository {
         return record.isPublic.isTrue().and(record.status.eq(RecordStatus.PUBLISHED));
     }
 
+    public record DraftRow(Long recordId, String title, RecordType recordType, LocalDateTime updatedAt) {}
+
+    public record BookmarkRow(Long recordId, String title, RecordType recordType, Long userId,
+                              String nickname, String profileImageKey, LocalDateTime savedAt) {}
+
+    public record PopularRow(Long recordId, String title, RecordType recordType, Long userId, String nickname,
+                             String profileImageKey, Integer viewCount, Long savedCount, LocalDateTime createdAt) {}
+
+    public List<DraftRow> findRecentDrafts(Long userId) {
+        return queryFactory.select(Projections.constructor(DraftRow.class,
+                        record.id, record.title, record.recordType, record.updatedAt))
+                .from(record)
+                .where(record.user.id.eq(userId), record.status.eq(RecordStatus.DRAFT))
+                .orderBy(record.updatedAt.desc(), record.id.desc())
+                .limit(HOME_SECTION_LIMIT)
+                .fetch();
+    }
+
+    public List<BookmarkRow> findRecentBookmarks(Long userId) {
+        var profile = new QMediaAsset("profile");
+        return queryFactory.select(Projections.constructor(BookmarkRow.class,
+                        record.id, record.title, record.recordType, user.id, user.nickname,
+                        profile.storageKey, savedRecord.savedAt))
+                .from(savedRecord)
+                .join(savedRecord.record, record)
+                .join(record.user, user)
+                .leftJoin(user.profileImage, profile)
+                .where(savedRecord.user.id.eq(userId), publicPublishedRecord())
+                .orderBy(savedRecord.savedAt.desc(), savedRecord.id.desc())
+                .limit(HOME_SECTION_LIMIT)
+                .fetch();
+    }
+
+    public List<PopularRow> findPopularRecords() {
+        var profile = new QMediaAsset("profile");
+        var savedCount = savedCountExpression();
+        return queryFactory.select(Projections.constructor(PopularRow.class,
+                        record.id, record.title, record.recordType, user.id, user.nickname,
+                        profile.storageKey, record.viewCount, savedCount, record.createdAt))
+                .from(record)
+                .join(record.user, user)
+                .leftJoin(user.profileImage, profile)
+                .where(publicPublishedRecord())
+                .orderBy(primaryOrder(RecordSortType.POPULAR, savedCount), record.id.desc())
+                .limit(HOME_SECTION_LIMIT)
+                .fetch();
+    }
+
+    private NumberExpression<Long> savedCountExpression() {
+        return Expressions.numberTemplate(Long.class, "{0}",
+                JPAExpressions.select(savedRecord.id.count()).from(savedRecord)
+                        .where(savedRecord.record.eq(record)));
+    }
+
     public Page<PublicRecordRow> searchPublicRecords(PublicRecordSearchRequest request) {
         var pageable = PageRequest.of(request.page(), request.size());
         var conditions = searchConditions(request);
         var profile = new QMediaAsset("profile");
-        var savedCount = Expressions.numberTemplate(Long.class, "{0}",
-                JPAExpressions.select(savedRecord.id.count()).from(savedRecord)
-                        .where(savedRecord.record.eq(record)));
+        var savedCount = savedCountExpression();
 
         List<Tuple> rows = queryFactory
                 .select(record.id, record.title, record.description, record.recordType, record.resultType,
@@ -142,7 +198,6 @@ public class ExploreQueryRepository {
         return switch (sort) {
             case LATEST -> record.createdAt.desc();
             case MOST_SAVED -> savedCount.desc();
-            // 인기 산식 확정 전까지 조회수와 저장 수를 동일 가중치로 합산한다.
             case POPULAR -> savedCount.add(record.viewCount).desc();
         };
     }
@@ -160,7 +215,7 @@ public class ExploreQueryRepository {
         return tags;
     }
 
-    private Map<Long, String> findThumbnails(List<Long> ids) {
+    public Map<Long, String> findThumbnails(List<Long> ids) {
         Map<Long, String> thumbnails = new HashMap<>();
         if (ids.isEmpty()) {
             return thumbnails;
