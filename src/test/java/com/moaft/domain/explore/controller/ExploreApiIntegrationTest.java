@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -100,24 +101,72 @@ class ExploreApiIntegrationTest {
                     values (?, 252, 'PRODUCTION', false, 'DRAFT', uuid(), 0, '2025-01-01',
                             date_sub('2026-02-01', interval ? day)),
                            (?, 251, 'VARIATION', true, 'PUBLISHED', uuid(), ?, now(), now())
-                    """, 3800 + i, i, 3900 + i, 100 + i);
+                    """, -3800 + i, i, -3900 + i, 100 + i);
             jdbc.update("""
                     insert into saved_record (user_id, record_id, saved_at)
                     values (252, ?, date_sub('2026-02-01', interval ? day))
-                    """, 3900 + i, i);
+                    """, -3900 + i, i);
         }
 
         mvc.perform(homeRequest(252))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.drafts.length()").value(10))
-                .andExpect(jsonPath("$.drafts[0].record_id").value(3801))
-                .andExpect(jsonPath("$.drafts[9].record_id").value(3810))
+                .andExpect(jsonPath("$.drafts[0].record_id").value(-3799))
+                .andExpect(jsonPath("$.drafts[9].record_id").value(-3790))
                 .andExpect(jsonPath("$.recent_bookmarks.length()").value(10))
-                .andExpect(jsonPath("$.recent_bookmarks[0].record_id").value(3901))
-                .andExpect(jsonPath("$.recent_bookmarks[9].record_id").value(3910))
+                .andExpect(jsonPath("$.recent_bookmarks[0].record_id").value(-3899))
+                .andExpect(jsonPath("$.recent_bookmarks[9].record_id").value(-3890))
                 .andExpect(jsonPath("$.recent_popular.length()").value(10))
-                .andExpect(jsonPath("$.recent_popular[0].record_id").value(3911))
-                .andExpect(jsonPath("$.recent_popular[9].record_id").value(3902));
+                .andExpect(jsonPath("$.recent_popular[0].record_id").value(-3889))
+                .andExpect(jsonPath("$.recent_popular[9].record_id").value(-3898));
+    }
+
+    @Test
+    void homeBreaksPopularityTiesByDescendingRecordId() throws Exception {
+        // 251 (3 + 2), 252 (5 + 0), 255 (4 + 1)
+        jdbc.update("update record set view_count = 5 where id = 252");
+        jdbc.update("update record set view_count = 4 where id = 255");
+
+        mvc.perform(homeRequest(252))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recent_popular[*].record_id").value(contains(255, 252, 251)));
+    }
+
+    @Test
+    void homeBreaksDraftUpdateTimeTiesByDescendingRecordId() throws Exception {
+        jdbc.update("""
+                insert into record (id, user_id, record_type, status, share_key, created_at, updated_at)
+                values (-3801, 252, 'PRODUCTION', 'DRAFT', uuid(), '2026-01-01', '2026-02-01'),
+                       (-3802, 252, 'VARIATION', 'DRAFT', uuid(), '2026-01-02', '2026-02-01')
+                """);
+
+        mvc.perform(homeRequest(252))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.drafts[*].record_id").value(contains(-3801, -3802)));
+    }
+
+    @Test
+    void homeBreaksBookmarkTimeTiesByDescendingBookmarkId() throws Exception {
+        jdbc.update("""
+                update saved_record set id = case record_id when 251 then -3811 else -3812 end,
+                    saved_at = '2026-02-01'
+                where user_id = 252 and record_id in (251, 255)
+                """);
+
+        mvc.perform(homeRequest(252))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recent_bookmarks[*].record_id").value(contains(251, 255)));
+    }
+
+    @Test
+    void homeKeepsRecordsWithNullThumbnailsInAllSections() throws Exception {
+        jdbc.update("delete from record_material where record_id = 251");
+
+        mvc.perform(homeRequest(251))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.drafts[0].thumbnail_url").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.recent_bookmarks[0].thumbnail_url").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.recent_popular[1].thumbnail_url").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test
