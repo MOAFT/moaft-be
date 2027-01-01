@@ -3,11 +3,13 @@ package com.moaft.domain.explore.repository;
 import com.moaft.domain.explore.dto.PopularCreatorListRequest;
 import com.moaft.domain.explore.dto.PublicRecordSearchRequest;
 import com.moaft.domain.explore.dto.RecordSortType;
+import com.moaft.domain.explore.repository.HomeRecordRow.BookmarkRow;
+import com.moaft.domain.explore.repository.HomeRecordRow.DraftRow;
+import com.moaft.domain.explore.repository.HomeRecordRow.PopularRow;
 import com.moaft.domain.material.entity.QMediaAsset;
 import com.moaft.domain.material.enums.MaterialRole;
 import com.moaft.domain.material.enums.MaterialType;
 import com.moaft.domain.record.enums.RecordStatus;
-import com.moaft.domain.record.enums.RecordType;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.OrderSpecifier;
@@ -24,7 +26,6 @@ import org.springframework.data.support.PageableExecutionUtils;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -79,14 +80,6 @@ public class ExploreQueryRepository {
     private BooleanExpression publicPublishedRecord() {
         return record.isPublic.isTrue().and(record.status.eq(RecordStatus.PUBLISHED));
     }
-
-    public record DraftRow(Long recordId, String title, RecordType recordType, LocalDateTime updatedAt) {}
-
-    public record BookmarkRow(Long recordId, String title, RecordType recordType, Long userId,
-                              String nickname, String profileImageKey, LocalDateTime savedAt) {}
-
-    public record PopularRow(Long recordId, String title, RecordType recordType, Long userId, String nickname,
-                             String profileImageKey, Integer viewCount, Long savedCount, LocalDateTime createdAt) {}
 
     public List<DraftRow> findRecentDrafts(Long userId) {
         return queryFactory.select(Projections.constructor(DraftRow.class,
