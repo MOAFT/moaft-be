@@ -1,6 +1,7 @@
 
 package com.moaft.domain.ai.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -55,6 +56,7 @@ public class AiAnalysisDto {
             String title,
             List<String> hashTags, // 검색용 해시태그 정확히 5개
             String specificCategory, // 세부 카테고리 (예시: 기존 카테고리가 그냥 이미지였다면 -> 브랜드 이미지)
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             List<ProductionStep> steps
     ) implements AnalysisResult {
     }
@@ -82,6 +84,7 @@ public class AiAnalysisDto {
             String title,
             List<String> hashTags, // 검색용 해시태그 정확히 5개
             String specificCategory, // 세부 카테고리 (예시: 기존 카테고리가 그냥 이미지였다면 -> 브랜드 이미지)
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             List<VariationStep> variations
     ) implements AnalysisResult {
     }
