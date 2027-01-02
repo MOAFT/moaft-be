@@ -5,6 +5,7 @@ import com.moaft.domain.material.enums.MaterialType;
 import com.moaft.domain.material.enums.MimeType;
 import com.moaft.domain.material.enums.MimeTypeConverter;
 import com.moaft.domain.material.enums.UploadStatus;
+import com.moaft.global.exception.BusinessException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
