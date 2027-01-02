@@ -151,6 +151,13 @@ class CreatorProfileApiIntegrationTest {
     }
 
     @Test
+    void rejectsNonNumericCreatorId() throws Exception {
+        mvc.perform(get(PATH, "abc").header(HttpHeaders.AUTHORIZATION, token(VIEWER)))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(storage);
+    }
+
+    @Test
     void rejectsMissingCreator() throws Exception {
         mvc.perform(profile(VIEWER, -443L))
                 .andExpect(status().isNotFound())
