@@ -1,5 +1,6 @@
 package com.moaft.domain.user.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
@@ -7,6 +8,7 @@ import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 public record ProfileVisibilityRequest(
+        @Schema(description = "프로필 공개 여부 (true 공개, false 비공개)", example = "true")
         @NotNull
         @JsonDeserialize(using = StrictBooleanDeserializer.class)
         Boolean isProfilePublic
