@@ -1,5 +1,6 @@
 package com.moaft.domain.user.service;
 
+import com.moaft.domain.user.dto.CreatorProfileResponse;
 import com.moaft.domain.user.dto.MyProfileResponse;
 import com.moaft.domain.user.entity.User;
 import com.moaft.domain.user.repository.UserExternalLinkRepository;
@@ -26,14 +27,31 @@ public class UserService {
         User user = userRepository.findProfileById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 
-        var profileImage = user.getProfileImage();
-        String profileImageUrl = profileImage == null ? null : s3FileStorage.presignGet(profileImage.getStorageKey());
+        String profileImageUrl = getProfileImageUrl(user);
         var interests = userInterestRepository.findInterestsByUserId(userId);
         var externalLinks = userExternalLinkRepository.findUrlsByUserId(userId);
 
         return new MyProfileResponse(
                 user.getId(), user.getUsername(), user.getNickname(), profileImageUrl,
                 user.getBio(), interests, externalLinks, user.getIsProfilePublic());
+    }
+
+    @Transactional(readOnly = true)
+    public CreatorProfileResponse getCreatorProfile(Long userId) {
+        User creator = userRepository.findProfileById(userId)
+                .filter(user -> Boolean.TRUE.equals(user.getIsProfilePublic()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+
+        return new CreatorProfileResponse(
+                creator.getId(), creator.getUsername(), creator.getNickname(),
+                getProfileImageUrl(creator), creator.getBio(),
+                userInterestRepository.findInterestsByUserId(userId),
+                userExternalLinkRepository.findUrlsByUserId(userId));
+    }
+
+    private String getProfileImageUrl(User user) {
+        var image = user.getProfileImage();
+        return image == null ? null : s3FileStorage.presignGet(image.getStorageKey());
     }
 
     @Transactional
