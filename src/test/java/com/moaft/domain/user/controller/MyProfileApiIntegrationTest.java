@@ -3,13 +3,19 @@ package com.moaft.domain.user.controller;
 import com.moaft.global.exception.ErrorCode;
 import com.moaft.global.s3.S3FileStorage;
 import com.moaft.global.security.jwt.JwtProvider;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -18,9 +24,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,6 +53,7 @@ class MyProfileApiIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired JwtProvider jwtProvider;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EntityManager entityManager;
     @MockitoBean S3FileStorage storage;
 
     @BeforeEach
@@ -118,5 +127,96 @@ class MyProfileApiIntegrationTest {
         mvc.perform(myProfile(-403))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(ErrorCode.USER_NOT_FOUND.getCode()));
+    }
+
+    @Nested
+    class ProfileVisibility {
+        private static final String VISIBILITY = PATH + "/visibility";
+
+        private MockHttpServletRequestBuilder changeVisibility(long userId, String body) {
+            return patch(VISIBILITY)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.createAccessToken(userId))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body);
+        }
+
+        private void assertVisibility(long userId, boolean expected) {
+            // 테스트 트랜잭션 안에서 변경 감지를 실행하고 DB에 반영된 값을 확인한다.
+            entityManager.flush();
+            entityManager.clear();
+            assertThat(jdbc.queryForObject("select is_profile_public from users where id = ?",
+                    Boolean.class, userId)).isEqualTo(expected);
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {false, true})
+        void updatesOnlyMyProfileAndReflectsChangeInGet(boolean target) throws Exception {
+            jdbc.update("update users set is_profile_public = ? where id in (-401, -402)", !target);
+            jdbc.update("""
+                    insert into record (id, user_id, record_type, is_public, status, share_key, created_at, updated_at)
+                    values (-421, -401, 'PRODUCTION', true, 'PUBLISHED', uuid(), now(), now()),
+                           (-422, -401, 'VARIATION', false, 'PUBLISHED', uuid(), now(), now())
+                    """);
+
+            mvc.perform(changeVisibility(-401, "{\"is_profile_public\":" + target + "}").param("user_id", "-402"))
+                    .andExpect(status().isNoContent())
+                    .andExpect(content().string(""));
+
+            assertVisibility(-401, target);
+            assertVisibility(-402, !target);
+            assertThat(jdbc.queryForList("select is_public from record where user_id = -401 order by id desc",
+                    Boolean.class)).containsExactly(true, false);
+            mvc.perform(myProfile(-401))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.is_profile_public").value(target));
+        }
+
+        @Test
+        void repeatedPrivateRequestKeepsProfilePrivate() throws Exception {
+            for (int i = 0; i < 2; i++) {
+                mvc.perform(changeVisibility(-401, "{\"is_profile_public\":false}"))
+                        .andExpect(status().isNoContent());
+                assertVisibility(-401, false);
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"{}", "{\"is_profile_public\":null}", "{\"is_profile_public\":\"invalid\"}"})
+        void rejectsInvalidInputWithoutChangingVisibility(String body) throws Exception {
+            mvc.perform(changeVisibility(-401, body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()));
+            assertVisibility(-401, true);
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                "false, '\"true\"'", "true, '\"false\"'",
+                "false, 1", "true, 0", "false, 2", "false, -1",
+                "false, 1.0", "false, [true]", "false, {}"
+        })
+        void rejectsNonBooleanValuesWithoutChangingVisibility(boolean initial, String value) throws Exception {
+            jdbc.update("update users set is_profile_public = ? where id = -401", initial);
+
+            mvc.perform(changeVisibility(-401, "{\"is_profile_public\":" + value + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()));
+            assertVisibility(-401, initial);
+        }
+
+        @Test
+        void requiresLogin() throws Exception {
+            mvc.perform(patch(VISIBILITY).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"is_profile_public\":false}"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_TOKEN.getCode()));
+        }
+
+        @Test
+        void rejectsMissingMember() throws Exception {
+            mvc.perform(changeVisibility(-403, "{\"is_profile_public\":false}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.USER_NOT_FOUND.getCode()));
+        }
     }
 }

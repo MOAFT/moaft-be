@@ -56,4 +56,8 @@ public class User extends BaseEntity {
         user.oauthId = oauthId;
         return user;
     }
+
+    public void changeProfileVisibility(boolean isProfilePublic) {
+        this.isProfilePublic = isProfilePublic;
+    }
 }
