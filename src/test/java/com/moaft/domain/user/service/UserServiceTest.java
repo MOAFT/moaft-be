@@ -3,6 +3,7 @@ package com.moaft.domain.user.service;
 import com.moaft.domain.material.entity.MediaAsset;
 import com.moaft.domain.user.dto.MyProfileResponse;
 import com.moaft.domain.user.entity.Interest;
+import com.moaft.domain.user.entity.SocialProvider;
 import com.moaft.domain.user.entity.User;
 import com.moaft.domain.user.repository.UserExternalLinkRepository;
 import com.moaft.domain.user.repository.UserInterestRepository;
@@ -14,6 +15,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -38,6 +41,32 @@ public class UserServiceTest {
     S3FileStorage s3FileStorage;
     @InjectMocks
     UserService userService;
+
+    @Nested
+    @DisplayName("프로필 공개 설정")
+    class ChangeProfileVisibility {
+
+        @ParameterizedTest
+        @CsvSource({"true, false", "false, true", "true, true", "false, false"})
+        void appliesRequestedVisibility(boolean initial, boolean target) {
+            User user = User.create("profile42", "작업자", SocialProvider.GOOGLE, "profile42");
+            user.changeProfileVisibility(initial);
+            when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+            userService.changeProfileVisibility(1L, target);
+
+            assertThat(user.getIsProfilePublic()).isEqualTo(target);
+        }
+
+        @Test
+        void rejectsMissingMember() {
+            when(userRepository.findById(1L)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> userService.changeProfileVisibility(1L, false))
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.USER_NOT_FOUND));
+        }
+    }
 
     @Nested
     @DisplayName("내 프로필 조회")

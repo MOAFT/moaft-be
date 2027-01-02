@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -186,6 +187,21 @@ class MyProfileApiIntegrationTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()));
             assertVisibility(-401, true);
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                "false, '\"true\"'", "true, '\"false\"'",
+                "false, 1", "true, 0", "false, 2", "false, -1",
+                "false, 1.0", "false, [true]", "false, {}"
+        })
+        void rejectsNonBooleanValuesWithoutChangingVisibility(boolean initial, String value) throws Exception {
+            jdbc.update("update users set is_profile_public = ? where id = -401", initial);
+
+            mvc.perform(changeVisibility(-401, "{\"is_profile_public\":" + value + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()));
+            assertVisibility(-401, initial);
         }
 
         @Test
