@@ -36,6 +36,13 @@ public class UserService {
                 user.getBio(), interests, externalLinks, user.getIsProfilePublic());
     }
 
+    @Transactional
+    public void changeProfileVisibility(Long userId, boolean isProfilePublic) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        user.changeProfileVisibility(isProfilePublic);
+    }
+
     // 회원과 연관 데이터는 DB FK(ON DELETE CASCADE / SET NULL)로 함께 정리
     @Transactional
     public void withdraw(Long userId) {
