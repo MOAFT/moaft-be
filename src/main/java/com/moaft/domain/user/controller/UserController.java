@@ -5,6 +5,7 @@ import com.moaft.domain.user.dto.MyProfileResponse;
 import com.moaft.domain.user.dto.ProfileVisibilityRequest;
 import com.moaft.domain.user.service.UserService;
 import com.moaft.global.response.ErrorResponse;
+import com.moaft.global.response.PathVariableErrorResponse;
 import com.moaft.global.security.jwt.RefreshTokenCookie;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -44,7 +45,7 @@ public class UserController {
             description = "공개된 프로필만 조회합니다. 본인의 비공개 프로필은 내 프로필 조회 API로 확인할 수 있습니다.")
     @ApiResponse(responseCode = "200", description = "제작자 프로필 조회 성공", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "사용자 ID가 정수 형식이 아님",
-            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            content = @Content(schema = @Schema(implementation = PathVariableErrorResponse.class)))
     @ApiResponse(responseCode = "401", description = "인증 필요",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(responseCode = "404", description = "사용자가 존재하지 않거나 프로필이 비공개임",
